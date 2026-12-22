@@ -17,13 +17,13 @@ export function Features() {
         </Rise>
         <Rise className="card" delay={0.08}>
           <div className="shot talk" aria-hidden="true">
-            <p className="you">Where are my M3 screws?</p>
+            <p className="you voice"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>Where are my M3 screws?</p>
             <p>Shelf 3, bucket 4. You have 150.</p>
             <p className="you">I put the big servos back.</p>
             <p>Done. The count is updated.</p>
           </div>
-          <h3>An agent that can use it</h3>
-          <p>19 MCP tools that take plain names. Claude Code and other agents can find, take and return parts.</p>
+          <h3>An agent you can talk to</h3>
+          <p>19 MCP tools that take plain names. With a voice agent that supports MCP, say what you are grabbing and keep soldering.</p>
         </Rise>
         <Rise className="card" delay={0.16}>
           <div className="shot held" aria-hidden="true">
