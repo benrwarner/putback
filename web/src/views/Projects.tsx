@@ -116,7 +116,7 @@ export function Project({ id }: { id: string }) {
   const rows = p ? [...p.reservedParts.map((x) => ({ ...x, reserved: true })), ...p.parts.map((x) => ({ ...x, reserved: false }))] : [];
   const count = rows.length;
   const [busy, setBusy] = useState(false);
-  const { per, rowH } = fitRows(box?.h ?? 0, small ? 124 : 76, small ? 132 : 96, count);
+  const { per, rowH } = fitRows(box?.h ?? 0, (small ? 124 : 76) * textScale(), (small ? 132 : 96) * textScale(), count);
   const pages = Math.ceil(count / per), at = Math.min(page, Math.max(0, pages - 1));
   const swipe = useSwipe(at, pages, setPage);
   if (error) return <Empty title="Can’t show this project" actions={<Link className="btn btn-main" to="/projects">All projects</Link>}>{error}</Empty>;
