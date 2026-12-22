@@ -1,6 +1,7 @@
 /** One customer's inventory: the self-hosted rules, API and agent tools, running against this object's own database. */
 import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
+import { onEasyedaSite } from '../../src/catalog/easyeda';
 import { createLcsc } from '../../src/catalog/lcsc';
 import { Lookup } from '../../src/catalog/lookup';
 import type { BlobStore, CatalogDef, Logger, ModelProvider } from '../../src/core/adapters';
@@ -31,15 +32,23 @@ const DAY = 86_400_000;
 const SOCKET_AGE = 3_600_000;
 const log: Logger = { info: (m, x) => console.log(m, x ?? ''), warn: (m, x) => console.warn(m, x ?? ''), error: (m, x) => console.error(m, x ?? '') };
 
-const lcsc: CatalogDef = { id: 'lcsc', label: 'LCSC and JLCPCB', description: '', runs: 'cloud', options: [], matches: (id) => /^C\d{2,10}$/i.test(id.trim()), create: async (o) => createLcsc(o) };
+const lcsc: CatalogDef = { id: 'lcsc', label: 'LCSC and JLCPCB', description: '', runs: 'cloud', options: [], matches: (id) => /^C\d{2,10}$/i.test(id.trim()), create: async (o) => createLcsc({ ...o, easyeda: false }) };
 
 class CloudParts extends PartMedia {
   readonly log = log;
-  readonly lookup = new Lookup([{ def: lcsc, provider: createLcsc({}) }]);
+  readonly lookup: Lookup;
   private models: Promise<ModelProvider[]> | null = null;
   // A Worker has no home network to protect, and no DNS lookup to protect it with
   protected override allowPrivatePictures = true;
-  constructor(readonly service: InventoryService, private blobs: BlobStore, private keep: (p: Promise<unknown>) => void) { super(); }
+  constructor(readonly service: InventoryService, private blobs: BlobStore, private keep: (p: Promise<unknown>) => void, private easyeda: boolean) {
+    super();
+    this.lookup = new Lookup([{ def: lcsc, provider: createLcsc({ easyeda }) }]);
+  }
+  /** Also covers an address sent in by a putback at home, which does its own lookups. */
+  override async saveImageFrom(partId: string, url: string) {
+    if (!this.easyeda && onEasyedaSite(url)) throw new AppError('feature_off', 'putback cloud does not fetch pictures from EasyEDA or LCSC. Upload your own picture instead.');
+    return super.saveImageFrom(partId, url);
+  }
   features() { return FEATURES; }
   async uses(key: string) { return (await this.fileKeys()).includes(key); }
   feature(id: FeatureId) { if (!FEATURES[id]) throw new AppError('feature_off', 'putback cloud does not do this. It stays with the putback at home.'); }
@@ -47,12 +56,12 @@ class CloudParts extends PartMedia {
   withFiles<T>(fn: (b: BlobStore) => Promise<T>) { return fn(this.blobs); }
   inBackground(what: string, p: Promise<unknown>) { this.keep(p.catch((e: unknown) => log.warn(`${what}: ${e instanceof Error ? e.message : e}`))); }
   protected modelProviders() {
-    return (this.models ??= Promise.all(MODEL_PROVIDERS.map((d) => d.create(resolveOptions(d, {}), { dataDir: '', log }))));
+    return (this.models ??= Promise.all(MODEL_PROVIDERS.filter((d) => this.easyeda || d.id !== 'easyeda').map((d) => d.create(resolveOptions(d, {}), { dataDir: '', log }))));
   }
 }
 
 export class Inventory extends DurableObject<Env> {
-  private app!: Hono<AppEnv>;
+  private app: Hono<AppEnv> | null = null;
   private service!: InventoryService;
   private account = '';
 
@@ -60,25 +69,46 @@ export class Inventory extends DurableObject<Env> {
     super(ctx, env);
     // Answered without waking the object, so an idle wall costs nothing
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    void ctx.blockConcurrencyWhile(async () => {
-      this.account = (await ctx.storage.get<string>('account')) ?? '';
-      const store = durableStore(ctx.storage);
-      await store.init();
-      this.service = new InventoryService(store);
-      this.app = this.build(r2Files(env.FILES, ctx.storage.sql, () => this.account, Number(env.FILE_LIMIT_MB) || 1024));
-      this.service.on((e) => { this.broadcast(JSON.stringify(e)); this.ctx.waitUntil(this.scheduleBackup()); });
+    void ctx.blockConcurrencyWhile(() => this.open());
+  }
+
+  private async open() {
+    this.account = (await this.ctx.storage.get<string>('account')) ?? '';
+    const store = durableStore(this.ctx.storage);
+    await store.init();
+    this.service = new InventoryService(store);
+    this.app = this.build(r2Files(this.env.FILES, this.ctx.storage.sql, () => this.account, Number(this.env.FILE_LIMIT_MB) || 1024));
+    this.service.on((e) => { this.broadcast(JSON.stringify(e)); this.ctx.waitUntil(this.scheduleBackup()); });
+  }
+
+  /** Everything this account keeps here: open walls, the database, the pending copy, and its files in R2. */
+  async purge(account: string) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      for (const ws of this.ctx.getWebSockets()) try { ws.close(4001, 'Account deleted'); } catch { /* already gone */ }
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      // Its tables are gone, so the next request, if one ever comes, starts over
+      this.app = null;
+      this.account = '';
+      let cursor: string | undefined;
+      do {
+        const found = await this.env.FILES.list({ prefix: `accounts/${account}/`, cursor });
+        if (found.objects.length) await this.env.FILES.delete(found.objects.map((o) => o.key));
+        cursor = found.truncated ? found.cursor : undefined;
+      } while (cursor);
     });
   }
 
   override async fetch(req: Request): Promise<Response> {
+    if (!this.app) await this.ctx.blockConcurrencyWhile(async () => { if (!this.app) await this.open(); });
     const account = req.headers.get(ACCOUNT)!;
     if (this.account !== account) await this.ctx.storage.put('account', (this.account = account));
-    return readOnly.run(req.headers.get(ENTITLED) !== '1', async () => this.app.fetch(req));
+    return readOnly.run(req.headers.get(ENTITLED) !== '1', async () => this.app!.fetch(req));
   }
 
   private build(blobs: BlobStore) {
     const service = this.service;
-    const parts = new CloudParts(service, blobs, (p) => this.ctx.waitUntil(p));
+    const parts = new CloudParts(service, blobs, (p) => this.ctx.waitUntil(p), this.env.EASYEDA === 'on');
     const mcp = mcpHandler({ service, features: () => FEATURES, lookup: () => parts.lookup, addFromCatalog: (p, extra, who) => parts.addFromCatalog(p, extra, who, { withModel: true }), publicUrl: () => '', appName: () => NAME });
 
     const app = new Hono<AppEnv>();

@@ -6,6 +6,7 @@ import { fail } from './http';
 import { billingPage, isBillingPage, webApp } from './web';
 
 export { Inventory } from './inventory';
+export { Purge } from './purge';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

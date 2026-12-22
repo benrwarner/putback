@@ -7,7 +7,7 @@ import { api, ApiError, message, type MoveCounts, type Moved, type Adapter, type
 import { useData } from '../lib/data';
 import { num, plural } from '../lib/labels';
 import { go } from '../lib/route';
-import { getTextSize, getTheme, setTextSize, setTheme, type TextSize, type Theme } from '../lib/theme';
+import { Appearance, TextSizePicker } from './Appearance';
 import { FeatureList, PresetPicker, Total } from './Features';
 
 const RUNS = { local: 'On this machine', 'self-hosted': 'Your own server', cloud: 'Cloud' } as const;
@@ -80,6 +80,7 @@ export function FirstRun() {
 /* ---------- settings ---------- */
 const TABS: { id: string; label: string; view(c: Ctl): ReactNode }[] = [
   { id: '', label: 'General', view: (c) => <General {...c} /> },
+  { id: 'appearance', label: 'Appearance', view: () => <Appearance /> },
   { id: 'features', label: 'Features', view: (c) => <FeatureTab {...c} /> },
   { id: 'storage', label: 'Storage', view: (c) => <><Cloud {...c} />{!c.info.config.cloud && <><Place kind="store" ctl={c} /><Place kind="files" ctl={c} /></>}</> },
   { id: 'catalogs', label: 'Part lookup', view: (c) => <Catalogs {...c} /> },
@@ -152,17 +153,11 @@ function useTry() {
   return { busy, run };
 }
 
-export function TextSizePicker() {
-  const [size, pick] = useState<TextSize>(getTextSize);
-  return <Choice<TextSize> label="Text size" value={size} options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Larger' }]} onChange={(s) => { setTextSize(s); pick(s); }} />;
-}
-
 function General({ info, locked, save }: Ctl) {
   const { app, reloadApp } = useData();
   const { busy, run } = useTry();
   const [name, setName] = useState(info.config.name);
   const [token, setToken] = useState('');
-  const [theme, pickTheme] = useState<Theme>(getTheme);
   const [show, setShow] = useState(false);
   return <>
     <section className="set">
@@ -171,15 +166,6 @@ function General({ info, locked, save }: Ctl) {
         <Text label="Shown at the top" value={name} onChange={setName} disabled={locked('name')} maxLength={60} help={locked('name') ? 'Set by the server’s environment.' : undefined} />
         <button className="btn" disabled={busy || locked('name') || !name.trim() || name === info.config.name}>Save name</button>
       </form>
-    </section>
-    <section className="set">
-      <h2>Theme</h2>
-      <Choice<Theme> label="Theme" value={theme} options={[{ value: 'system', label: 'Same as device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} onChange={(t) => { setTheme(t); pickTheme(t); }} />
-    </section>
-    <section className="set">
-      <h2>Text size</h2>
-      <p>Larger letters and buttons on this screen only, so the wall and your phone can differ.</p>
-      <TextSizePicker />
     </section>
     <section className="set">
       <h2>Access token</h2>

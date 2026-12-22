@@ -9,10 +9,10 @@ self-hosted putback serves, with Home and Account on top.
 | --- | --- |
 | Home | Parts at a glance, three actions (find, add, receive a delivery), then Lately, To buy, Projects, Agents and devices |
 | Wall, Find, Projects | As at home |
-| Account: Plan and sign-in | Plan status, billing, sign out here or everywhere |
+| Account: Plan and sign-in | Plan status, billing, sign out here or everywhere, change email, delete account |
 | Account: Agents and devices | Connect Claude, make a token, disconnect anything |
 | Account: Your data | Download, move home, move here, restore |
-| Account: This screen | Theme and text size |
+| Account: Appearance | Theme, colours, button colour, text size, drawer size, corners |
 
 Home never scrolls. Each panel shows as many rows as fit and says how many more there are. On a phone the four panels
 are one panel with a switch.
@@ -31,13 +31,14 @@ are one panel with a switch.
 | lost a laptop | cut it off | Account, Agents and devices, Disconnect; Plan and sign-in, Sign out everywhere |
 | stopped paying, or has not started | still see and keep their data | Read-only, with a banner to the plan; add buttons are gone; download works |
 | is leaving for self-hosting | take everything | Account, Your data: bring it home from their own server, photos included |
-| finds small text hard | read the screen | Account, This screen, Larger |
+| finds small text hard | read the screen | Account, Appearance, Larger |
 | uses a second device | see the same thing, live | Sign in; changes arrive over a WebSocket |
 
 ## How signing in works
 
 The cloud Worker serves the app and passes `/signin`, `/signin/verify`, `/plans`, `/checkout`, `/welcome` and
-`/portal` to the billing Worker over a service binding, so the session cookie belongs to one address. A request with
+`/portal`,
+`/account/email`, `/account/delete` and `/account/confirm` to the billing Worker over a service binding, so the session cookie belongs to one address. A request with
 the cookie may change something only if its `Origin` is that address. Tokens work as before, and cannot see or make
 tokens. `/mcp` takes a token only.
 
@@ -45,10 +46,9 @@ tokens. `/mcp` takes a token only.
 
 In rough order of how much they would be missed.
 
-1. **Delete my account.** There is no way to do it yet. It needs a decision about billing and the nightly copies.
-2. **Photos and 3D files in the cloud download.** `export.json` leaves them out; bringing the inventory home includes them.
-3. **Low-stock email.** Connected apps (ntfy, Discord) are a self-hosted feature, so the cloud only shows To buy.
-4. **Undo from Lately**, not only right after making a change.
-5. **Sample parts** for trying the cloud before putting anything real in.
-6. **Drawer labels.** Researched, not built. The shop map is built: see the Map screen.
-7. **A second person on one account.**
+1. **Photos and 3D files in the cloud download.** `export.json` leaves them out; bringing the inventory home includes them.
+2. **Low-stock email.** Connected apps (ntfy, Discord) are a self-hosted feature, so the cloud only shows To buy.
+3. **Undo from Lately**, not only right after making a change.
+4. **Sample parts** for trying the cloud before putting anything real in.
+5. **Drawer labels.** Researched, not built. The shop map is built: see the Map screen.
+6. **A second person on one account.**

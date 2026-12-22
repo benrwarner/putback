@@ -6,7 +6,7 @@ import type { Env } from './env';
 import { fail } from './http';
 
 /** Path here to path there. The account page is the app's own, so billing's is not listed. */
-const BILLING: Record<string, string> = { '/signin': '/signin', '/signin/verify': '/signin/verify', '/welcome': '/welcome', '/portal': '/portal', '/checkout': '/checkout', '/plans': '/' };
+const BILLING: Record<string, string> = { '/signin': '/signin', '/signin/verify': '/signin/verify', '/welcome': '/welcome', '/portal': '/portal', '/checkout': '/checkout', '/plans': '/', '/account/email': '/account/email', '/account/delete': '/account/delete', '/account/confirm': '/account/confirm' };
 export const isBillingPage = (path: string) => Object.hasOwn(BILLING, path);
 
 export async function billingPage(req: Request, env: Env) {

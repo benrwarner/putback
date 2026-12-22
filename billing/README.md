@@ -11,6 +11,7 @@ The hosted add-ons don't exist yet, so **don't open checkout to the public until
 - `/account` shows the subscription, opens Stripe's customer portal and manages access tokens.
 - `GET /api/me` with `Authorization: Bearer pbk_...` says which account a token belongs to and whether it has paid. The hosted services will use `authenticate()` in `src/auth.ts`.
 - `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-authorization-server` let apps such as claude.ai connect by signing in (`src/oauth.ts`). `CLOUD_URLS` lists the cloud addresses they may ask for.
+- `/account/email` changes the address, confirmed from the new one. `/account/delete` cancels the subscription, erases the hosted data through the `CLOUD` service binding (`src/manage.ts`) and removes the account's rows. Stripe keeps its payment records.
 - Only hashes of links, sessions and tokens are saved. Sign-in emails are limited per address, per network and per day (`LIMITS` in `src/auth.ts`).
 - `/webhook` keeps the database in step with Stripe. It reads each subscription from Stripe again rather than trusting the event.
 
@@ -51,5 +52,5 @@ A live key does nothing until `ALLOW_LIVE` is `"true"`, and the setup script nee
 - In the Stripe Dashboard, turn on Smart Retries and the failed payment emails (Billing, Revenue recovery). Choose to cancel the subscription when all retries fail.
 - Check Settings, Managed Payments in the Stripe Dashboard. When it is on, Stripe is the seller of record: it adds and remits tax and charges an extra 3.5%. When it is off, no tax is collected, and Stripe Tax can warn you as you near a threshold.
 - `ENTITLED` in `src/store.ts` lists the statuses the hosted services let in.
-- Accounts can't be deleted or change their email address yet. Add both, and a privacy page.
+- Add a privacy page.
 - Add rate limiting to `/signin` and `/checkout` in Cloudflare.
