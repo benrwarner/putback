@@ -1,0 +1,690 @@
+[
+ {
+  "name": "find_parts",
+  "title": "Find parts",
+  "description": "Look for parts and see where they are and how many are free: \"where are my M3 screws?\", \"do I have any 10k resistors?\", \"what is on shelf 2?\", \"what am I running low on?\". Filters combine. Without any, lists everything. You do not need this before the other tools: they take names too.",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "query",
+    "type": "text",
+    "required": false,
+    "description": "Words to look for in name, part number, value, package, description and notes. All must match, so keep it short"
+   },
+   {
+    "name": "category",
+    "type": "resistor | capacitor | inductor | diode | led | transistor | ic | microcontroller | sensor | display | motor | power | battery | connector | cable | switch | relay | audio | wireless | board | fastener | mechanical | tool | material | other",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "shelf",
+    "type": "text",
+    "required": false,
+    "description": "Shelf number or name, e.g. \"2\""
+   },
+   {
+    "name": "bucket",
+    "type": "text",
+    "required": false,
+    "description": "Bucket or drawer number or name, e.g. \"14\""
+   },
+   {
+    "name": "project",
+    "type": "text",
+    "required": false,
+    "description": "Only parts that are in this project (name or id)"
+   },
+   {
+    "name": "status",
+    "type": "available | low | out | low_or_out | in_use",
+    "required": false,
+    "description": "available: at least one free. low: running low. out: none free. low_or_out: what to buy. in_use: some are in a project or on the bench"
+   },
+   {
+    "name": "limit",
+    "type": "whole number",
+    "required": false,
+    "default": 20,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "get_part",
+  "title": "Look at one part",
+  "description": "Everything about one part: stock, place, which projects hold it, details, notes, datasheet link and recent history. For \"which project has my servo?\" or \"what is the pinout link for this chip?\".",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   }
+  ]
+ },
+ {
+  "name": "add_part",
+  "title": "Add a new part",
+  "description": "Start keeping a part that is not in the inventory yet: \"I bought a bag of 100 M3x10 screws, put them on shelf 3\". If it is already there you are told, so more units can be added with restock_part. Ask for the quantity if the person did not say.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "name",
+    "type": "text",
+    "required": true,
+    "description": "Short and recognisable, e.g. \"10k resistor\", \"SG90 servo\""
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": true,
+    "description": "How many are going in the drawer"
+   },
+   {
+    "name": "category",
+    "type": "resistor | capacitor | inductor | diode | led | transistor | ic | microcontroller | sensor | display | motor | power | battery | connector | cable | switch | relay | audio | wireless | board | fastener | mechanical | tool | material | other",
+    "required": false,
+    "description": "Best fitting kind; also picks the icon"
+   },
+   {
+    "name": "partNumber",
+    "type": "text",
+    "required": false,
+    "description": "Manufacturer part number or the person's own number. Only if known; never make one up"
+   },
+   {
+    "name": "manufacturer",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "package",
+    "type": "text",
+    "required": false,
+    "description": "Physical size or package: \"0603\", \"SOIC-8\", \"M3x10\""
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "specs",
+    "type": "list of { label, value }",
+    "required": false,
+    "description": "Up to 8 key values, e.g. {\"label\":\"Resistance\",\"value\":\"10k\"}"
+   },
+   {
+    "name": "notes",
+    "type": "text",
+    "required": false,
+    "description": "The person's own remarks"
+   },
+   {
+    "name": "datasheetUrl",
+    "type": "text",
+    "required": false,
+    "description": "http or https link"
+   },
+   {
+    "name": "shelf",
+    "type": "text",
+    "required": false,
+    "description": "Shelf number or name, e.g. \"2\""
+   },
+   {
+    "name": "bucket",
+    "type": "text",
+    "required": false,
+    "description": "Bucket or drawer number or name, e.g. \"14\""
+   },
+   {
+    "name": "lowAt",
+    "type": "whole number",
+    "required": false,
+    "description": "Warn when this many or fewer are available. 0 = never warn"
+   },
+   {
+    "name": "allowDuplicate",
+    "type": "true or false",
+    "required": false,
+    "default": false,
+    "description": "Only after being told the part exists and the person still wants a separate one"
+   }
+  ]
+ },
+ {
+  "name": "update_part",
+  "title": "Edit part details",
+  "description": "Change what is written about a part: name, category, part number, values, notes, datasheet, low-stock level. Only the fields you give change; an empty text clears a field. It cannot change stock (use restock_part, consume_part or count_part) or the place (use move_part).",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "name",
+    "type": "text",
+    "required": false,
+    "description": "New name"
+   },
+   {
+    "name": "category",
+    "type": "resistor | capacitor | inductor | diode | led | transistor | ic | microcontroller | sensor | display | motor | power | battery | connector | cable | switch | relay | audio | wireless | board | fastener | mechanical | tool | material | other",
+    "required": false,
+    "description": "Best fitting kind; also picks the icon"
+   },
+   {
+    "name": "partNumber",
+    "type": "text",
+    "required": false,
+    "description": "Manufacturer part number or the person's own number. Only if known; never make one up"
+   },
+   {
+    "name": "manufacturer",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "package",
+    "type": "text",
+    "required": false,
+    "description": "Physical size or package: \"0603\", \"SOIC-8\", \"M3x10\""
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "specs",
+    "type": "list of { label, value }",
+    "required": false,
+    "description": "Replaces the whole list of key values, so include the ones to keep"
+   },
+   {
+    "name": "notes",
+    "type": "text",
+    "required": false,
+    "description": "The person's own remarks"
+   },
+   {
+    "name": "datasheetUrl",
+    "type": "text",
+    "required": false,
+    "description": "http or https link"
+   },
+   {
+    "name": "lowAt",
+    "type": "whole number",
+    "required": false,
+    "description": "Warn when this many or fewer are available. 0 = never warn"
+   }
+  ]
+ },
+ {
+  "name": "move_part",
+  "title": "Move a part to another place",
+  "description": "Record that a part now lives on another shelf or in another bucket: \"the servos are in bucket 9 now\". Moves the drawer, not stock. A shelf or bucket you leave out stays as it was; an empty text clears it.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "shelf",
+    "type": "text",
+    "required": false,
+    "description": "Shelf number or name, e.g. \"2\""
+   },
+   {
+    "name": "bucket",
+    "type": "text",
+    "required": false,
+    "description": "Bucket or drawer number or name, e.g. \"14\""
+   }
+  ]
+ },
+ {
+  "name": "inventory_summary",
+  "title": "Inventory summary",
+  "description": "The big picture: how many parts are owned, available, in projects and on the bench, what is reserved for plans, and what is running low or out. For \"how is my stock?\" or \"what should I order?\".",
+  "readOnly": true,
+  "inputs": []
+ },
+ {
+  "name": "recent_activity",
+  "title": "Recent activity",
+  "description": "What moved lately, newest first, and who did it: \"what did I take yesterday?\", \"who used the last relay?\". Can be narrowed to one part or one project.",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": false,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "project",
+    "type": "text",
+    "required": false,
+    "description": "Project name or id"
+   },
+   {
+    "name": "limit",
+    "type": "whole number",
+    "required": false,
+    "default": 15,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "use_part",
+  "title": "Use a part",
+  "description": "Record that units are being taken out of the drawer to use: \"I'm grabbing two ESP32s for the weather station\". They stay owned and can come back later with return_part. With a project they are listed in that project; without one they count as on the bench. Also use this for parts built into a project that still exists. Parts reserved for the named project are taken from its reservation. For units that are gone for good use consume_part instead. While a build is only being planned, use reserve_parts instead: nothing has left the drawer yet.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": false,
+    "default": 1,
+    "description": "How many are being taken"
+   },
+   {
+    "name": "project",
+    "type": "text",
+    "required": false,
+    "description": "Name or id of an existing project. Leave out if the person named none: the units then go on the bench"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "required": false,
+    "description": "Only if the person gave a reason or detail worth keeping"
+   }
+  ]
+ },
+ {
+  "name": "return_part",
+  "title": "Put a part back",
+  "description": "Record that units taken earlier are going back in the drawer: \"I put the servo back\". Only for units that are out (in a project or on the bench). The reply says which shelf and bucket they belong in. For newly bought stock use restock_part.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": false,
+    "description": "How many are going back. Leave out if the person did not say; if more than one is out, you will be asked"
+   },
+   {
+    "name": "from",
+    "type": "text",
+    "required": false,
+    "description": "Where they were: a project name, or \"bench\". Leave out if the person did not say; it is only needed when the part is out in several places"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "required": false,
+    "description": "Only if the person gave a reason or detail worth keeping"
+   }
+  ]
+ },
+ {
+  "name": "restock_part",
+  "title": "Add stock",
+  "description": "Record newly bought, received or found units of a part that is already in the inventory: \"my 50 resistors arrived\". Raises the number owned. Not for units that were taken out earlier (return_part), and not for a part that is new to the inventory (add_part).",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": true,
+    "description": "How many new units"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "required": false,
+    "description": "Only if the person gave a reason or detail worth keeping"
+   }
+  ]
+ },
+ {
+  "name": "consume_part",
+  "title": "Mark as used up",
+  "description": "Record that units are gone for good and will never go back in the drawer: used up, broken, burnt out, lost, thrown away or given away. Lowers the number owned; there is no undo except restock_part. If the person is only taking parts to use in a project, use use_part.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": false,
+    "default": 1,
+    "description": "How many are gone"
+   },
+   {
+    "name": "from",
+    "type": "text",
+    "required": false,
+    "description": "Where the units were: \"drawer\", \"bench\", or a project name. Leave out if the person did not say; you will be asked if it matters"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "required": false,
+    "description": "Only if the person gave a reason or detail worth keeping"
+   }
+  ]
+ },
+ {
+  "name": "count_part",
+  "title": "Correct the count",
+  "description": "Set how many units are physically in the drawer right now, after someone counted them: \"there are only 12 left in there\". This replaces the number rather than adding to it. Units out in projects or on the bench are not part of the count and stay as they are.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "part",
+    "type": "text",
+    "required": true,
+    "description": "The part, as the person said it (\"M3 screws\", \"SG90\"), or its part number or id"
+   },
+   {
+    "name": "inDrawer",
+    "type": "whole number",
+    "required": true,
+    "description": "The number counted in the drawer. 0 is allowed"
+   },
+   {
+    "name": "note",
+    "type": "text",
+    "required": false,
+    "description": "Only if the person gave a reason or detail worth keeping"
+   }
+  ]
+ },
+ {
+  "name": "receive_shipment",
+  "title": "Receive a shipment",
+  "description": "Put away several things that arrived together: from a packing slip, an order, a photo of the bags, or a list the person says. Parts already in the inventory get more stock; the rest become new parts. Call it first with confirm false: it changes nothing and returns what would happen. Show that to the person, and call again with the same items and confirm true once they agree.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "items",
+    "type": "list of { part, quantity, name, shelf, bucket }",
+    "required": true,
+    "description": ""
+   },
+   {
+    "name": "confirm",
+    "type": "true or false",
+    "required": false,
+    "default": false,
+    "description": "Only true after the person has seen the plan and agreed"
+   }
+  ]
+ },
+ {
+  "name": "list_projects",
+  "title": "List projects",
+  "description": "All projects with their status and how many parts each holds.",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "status",
+    "type": "planned | active | done",
+    "required": false,
+    "description": "Only projects with this status"
+   }
+  ]
+ },
+ {
+  "name": "get_project",
+  "title": "Look at one project",
+  "description": "One project with every part in it and how many: \"what is in the weather station?\".",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "project",
+    "type": "text",
+    "required": true,
+    "description": "The project, as the person said it, or its id"
+   }
+  ]
+ },
+ {
+  "name": "create_project",
+  "title": "Create a project",
+  "description": "Make a new project that parts can be put in. For something still being planned, give status planned, then hold its parts with reserve_parts. Only when the person wants a new one: if use_part did not find the project, check that it is not just spelled differently.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "name",
+    "type": "text",
+    "required": true,
+    "description": ""
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "status",
+    "type": "planned | active | done",
+    "required": false,
+    "default": "active",
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "update_project",
+  "title": "Edit a project",
+  "description": "Rename a project, change its description, or set its status, e.g. to done when it is finished. Parts in it stay in it. Setting it to done releases anything still reserved for it.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "project",
+    "type": "text",
+    "required": true,
+    "description": "The project, as the person said it, or its id"
+   },
+   {
+    "name": "name",
+    "type": "text",
+    "required": false,
+    "description": "New name"
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "required": false,
+    "description": "Replaces the old description"
+   },
+   {
+    "name": "status",
+    "type": "planned | active | done",
+    "required": false,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "reserve_parts",
+  "title": "Reserve parts for a plan",
+  "description": "Hold parts for a project while you plan it, so they are not promised twice: use this as you settle on each part of a build. Nothing leaves the drawer. The quantity is the total to hold for this project, so repeating a call is safe and a lower number releases the difference. The project must exist; create_project with status planned makes one. When the person starts building, call start_build.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "project",
+    "type": "text",
+    "required": true,
+    "description": "The project, as the person said it, or its id"
+   },
+   {
+    "name": "items",
+    "type": "list of { part, quantity }",
+    "required": true,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "release_parts",
+  "title": "Release reserved parts",
+  "description": "Give up reservations, when a plan changes or is dropped. Without \"parts\", releases everything reserved for the project. It does not touch parts already taken out (that is return_part).",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "project",
+    "type": "text",
+    "required": true,
+    "description": "The project, as the person said it, or its id"
+   },
+   {
+    "name": "parts",
+    "type": "list of text",
+    "required": false,
+    "description": "Only these parts"
+   }
+  ]
+ },
+ {
+  "name": "start_build",
+  "title": "Start building",
+  "description": "The person is starting to build: takes everything reserved for the project out of the drawers and marks the project active. The reply says where each part is, so they can go and collect them.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "project",
+    "type": "text",
+    "required": true,
+    "description": "The project, as the person said it, or its id"
+   }
+  ]
+ },
+ {
+  "name": "lookup_component",
+  "title": "Look up a component in the catalogs",
+  "description": "Find an exact electronic component in supplier catalogs (not in the person's own drawers, that is find_parts). Takes a supplier id such as \"C25804\", a manufacturer part number, the text scanned from a bag label, or words to search for. Changes nothing. To keep the component, pass its id to add_component.",
+  "readOnly": true,
+  "inputs": [
+   {
+    "name": "query",
+    "type": "text",
+    "required": true,
+    "description": "Supplier id, part number, scanned label text, or search words"
+   },
+   {
+    "name": "limit",
+    "type": "whole number",
+    "required": false,
+    "default": 8,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "name": "add_component",
+  "title": "Add a component from the catalogs",
+  "description": "Add a new part to the inventory with its name, values and datasheet filled in from a supplier catalog. Give the exact id or part number, from the person or from lookup_component. For parts no catalog has, use add_part; for more of a part already here, restock_part.",
+  "readOnly": false,
+  "inputs": [
+   {
+    "name": "id",
+    "type": "text",
+    "required": true,
+    "description": "Supplier id such as \"C25804\", exact part number, or scanned label text"
+   },
+   {
+    "name": "provider",
+    "type": "text",
+    "required": false,
+    "description": "Which catalog, when lookup_component showed the id in several"
+   },
+   {
+    "name": "quantity",
+    "type": "whole number",
+    "required": false,
+    "description": "How many are going in the drawer. May be left out only when a scanned label states it"
+   },
+   {
+    "name": "name",
+    "type": "text",
+    "required": false,
+    "description": "A friendlier name than the catalog's, if the person has one"
+   },
+   {
+    "name": "shelf",
+    "type": "text",
+    "required": false,
+    "description": "Shelf number or name, e.g. \"2\""
+   },
+   {
+    "name": "bucket",
+    "type": "text",
+    "required": false,
+    "description": "Bucket or drawer number or name, e.g. \"14\""
+   },
+   {
+    "name": "lowAt",
+    "type": "whole number",
+    "required": false,
+    "description": "Warn when this many or fewer are available. 0 = never warn"
+   },
+   {
+    "name": "notes",
+    "type": "text",
+    "required": false,
+    "description": ""
+   },
+   {
+    "name": "allowDuplicate",
+    "type": "true or false",
+    "required": false,
+    "default": false,
+    "description": "Only after being told the part exists and the person still wants a separate one"
+   }
+  ]
+ }
+]

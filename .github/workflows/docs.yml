@@ -1,0 +1,15 @@
+name: Test docs
+on:
+  push: { branches: [main], paths: ["docs-site/**", "docs/CONNECTIONS.md", "src/**"] }
+  pull_request: { paths: ["docs-site/**", "docs/CONNECTIONS.md", "src/**"] }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci && npx tsx docs-site/tools.ts --check
+      - run: npm ci && npm run build
+        working-directory: docs-site

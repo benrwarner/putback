@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert: { description: "Open a test alert", type: boolean, default: false }
   # A change to the check is tried from GitHub's machines first. It only prints; no issue is touched.
   pull_request: { paths: [".github/workflows/uptime.yml", ".github/scripts/uptime.mjs"] }
 permissions: { contents: read, issues: write }
@@ -24,4 +26,5 @@ jobs:
           BILLING_URL: ${{ vars.PUTBACK_BILLING_URL }}
           CLOUD_URL: ${{ vars.PUTBACK_CLOUD_URL }}
           MONITOR_TOKEN: ${{ secrets.PUTBACK_MONITOR_TOKEN }}
+          TEST_ALERT: ${{ inputs.test_alert }}
           GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
