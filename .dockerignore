@@ -8,3 +8,4 @@ site
 deploy/*
 !deploy/entrypoint.sh
 .env
+billing

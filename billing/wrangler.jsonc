@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "putback-billing",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  // Run `npx wrangler d1 create putback-billing` and put its id here before the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  // Not secret. Fill in from `npm run stripe:setup`. Checkout stays closed while these are empty.
+  "vars": { "PRICE_STORAGE": "", "PRICE_MCP": "", "PORTAL_CONFIG_ID": "", "PORTAL_LOGIN_URL": "", "ALLOW_LIVE": "false" }
+}

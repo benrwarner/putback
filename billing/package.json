@@ -1,0 +1,22 @@
+{
+  "name": "putback-billing",
+  "private": true,
+  "type": "module",
+  "description": "Stripe subscriptions for putback's optional hosted add-ons",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply putback-billing --local",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "stripe:setup": "node scripts/setup-stripe.mjs"
+  },
+  "dependencies": {
+    "stripe": "^23.4.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}
