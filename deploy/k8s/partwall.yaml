@@ -1,0 +1,37 @@
+# Works on k3s (local-path storage, Traefik). Point Argo CD at deploy/k8s, or: kubectl apply -k deploy/k8s
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: partwall-data }
+spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 2Gi } } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: partwall, labels: { app: partwall } }
+spec:
+  replicas: 1                      # one process owns the data
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: partwall } }
+  template:
+    metadata: { labels: { app: partwall } }
+    spec:
+      enableServiceLinks: false      # Kubernetes would set PARTWALL_PORT to its own value
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000 }
+      containers:
+        - name: partwall
+          image: ghcr.io/benrwarner/partwall:latest
+          ports: [{ name: http, containerPort: 8480 }]
+          env:
+            - { name: PARTWALL_PRESET, value: light }
+            - name: PARTWALL_TOKEN
+              valueFrom: { secretKeyRef: { name: partwall, key: token, optional: true } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+          resources: { requests: { cpu: 20m, memory: 96Mi }, limits: { memory: 384Mi } }
+          livenessProbe: { tcpSocket: { port: http }, periodSeconds: 30 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: partwall-data } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: partwall }
+spec: { selector: { app: partwall }, ports: [{ name: http, port: 80, targetPort: http }] }

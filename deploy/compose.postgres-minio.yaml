@@ -1,0 +1,47 @@
+# Partwall + its own Postgres + MinIO for photos and 3D files.
+#   cp .env.example .env   (fill in the passwords)
+#   docker compose --env-file .env -f deploy/compose.postgres-minio.yaml up -d --build
+name: partwall
+services:
+  partwall:
+    build: ..
+    image: partwall:latest
+    restart: unless-stopped
+    ports: ["8480:8480"]
+    volumes: ["partwall:/data"]
+    depends_on:
+      db: { condition: service_healthy }
+      bucket: { condition: service_completed_successfully }
+    environment:
+      PARTWALL_PRESET: ${PARTWALL_PRESET:-full}
+      PARTWALL_TOKEN: ${PARTWALL_TOKEN:-}
+      PARTWALL_STORAGE: postgres
+      PARTWALL_STORAGE_HOST: db
+      PARTWALL_STORAGE_USER: partwall
+      PARTWALL_STORAGE_DATABASE: partwall
+      PARTWALL_STORAGE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PARTWALL_FILES: s3
+      PARTWALL_FILES_ENDPOINT: http://minio:9000
+      PARTWALL_FILES_REGION: us-east-1
+      PARTWALL_FILES_BUCKET: partwall
+      PARTWALL_FILES_ACCESS_KEY_ID: partwall
+      PARTWALL_FILES_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?set MINIO_PASSWORD}
+      PARTWALL_FILES_PATH_STYLE: "true"
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: partwall, POSTGRES_DB: partwall, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U partwall"], interval: 5s, retries: 20 }
+  minio:
+    image: minio/minio
+    restart: unless-stopped
+    command: server /data
+    environment: { MINIO_ROOT_USER: partwall, MINIO_ROOT_PASSWORD: "${MINIO_PASSWORD}" }
+    volumes: ["files:/data"]
+  bucket:
+    image: minio/mc
+    depends_on: [minio]
+    environment: { MINIO_PASSWORD: "${MINIO_PASSWORD}" }
+    entrypoint: ["/bin/sh", "-c", "until mc alias set m http://minio:9000 partwall \"$$MINIO_PASSWORD\"; do sleep 1; done; mc mb -p m/partwall"]
+volumes: { partwall: {}, db: {}, files: {} }

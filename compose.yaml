@@ -1,0 +1,16 @@
+# Partwall with everything in one folder: ./data
+#   docker compose up -d --build      then open http://<this machine>:8480
+services:
+  partwall:
+    build: .
+    image: partwall:latest
+    restart: unless-stopped
+    ports: ["8480:8480"]
+    volumes: ["./data:/data"]
+    environment:
+      # light | balanced | full. Only used on first start; change it later in Settings.
+      PARTWALL_PRESET: ${PARTWALL_PRESET:-balanced}
+      # Set this before exposing Partwall beyond your own network.
+      PARTWALL_TOKEN: ${PARTWALL_TOKEN:-}
+      # The address people and agents use, e.g. https://parts.example.com
+      PARTWALL_PUBLIC_URL: ${PARTWALL_PUBLIC_URL:-}

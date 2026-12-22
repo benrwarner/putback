@@ -1,0 +1,61 @@
+{
+  "measuredOn": "Node 22.24.0 on Linux x64",
+  "baseMemoryMb": 72,
+  "presets": {
+    "light": 88,
+    "balanced": 109,
+    "full": 109
+  },
+  "features": {
+    "mcp": {
+      "level": "low",
+      "serverMemoryMb": 16,
+      "summary": "Loads the first time an agent connects."
+    },
+    "live": {
+      "level": "none",
+      "serverMemoryMb": 0,
+      "summary": "One open connection for each screen showing the wall."
+    },
+    "photos": {
+      "level": "low",
+      "serverMemoryMb": 1,
+      "summary": "Your browser shrinks each photo before sending it."
+    },
+    "lookup": {
+      "level": "low",
+      "serverMemoryMb": 3,
+      "summary": "Works only while you look something up.",
+      "networkNote": "Needs internet."
+    },
+    "library": {
+      "level": "low",
+      "serverMemoryMb": 0,
+      "summary": "Kept on disk, read only when you look something up.",
+      "networkNote": "The JLCPCB list is a download of about 3 MB."
+    },
+    "models3d": {
+      "level": "high",
+      "serverMemoryMb": 1,
+      "summary": "The server only stores files, about 15 KB to 1.5 MB a part.",
+      "networkNote": "Needs internet to find them.",
+      "browserNote": "The device you view on does the drawing. It downloads 204 KB once, and 3 MB more for STEP files."
+    },
+    "connections": {
+      "level": "low",
+      "serverMemoryMb": 15,
+      "summary": "Loads with the first app you connect. Home Assistant is the biggest."
+    },
+    "metrics": {
+      "level": "none",
+      "serverMemoryMb": 0,
+      "summary": "Works only when Grafana or Prometheus asks."
+    },
+    "motion": {
+      "level": "low",
+      "serverMemoryMb": 0,
+      "summary": "Nothing on the server.",
+      "browserNote": "A short animation when stock changes."
+    }
+  }
+}

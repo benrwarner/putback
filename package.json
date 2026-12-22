@@ -1,0 +1,60 @@
+{
+  "name": "partwall",
+  "version": "0.1.0",
+  "description": "Self-hosted parts inventory with a glanceable wall view and an MCP server for your agents",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/benrwarner/partwall.git"
+  },
+  "type": "module",
+  "bin": {
+    "partwall": "dist/server/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:server": "tsx watch src/cli.ts serve",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "npm run build:server && npm run build:web",
+    "build:server": "tsc -p tsconfig.server.json && cp src/core/costs.json dist/server/core/",
+    "build:web": "vite build --config web/vite.config.ts && node scripts/gzip.mjs",
+    "start": "node --max-semi-space-size=1 dist/server/cli.js serve",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@hono/node-server": "^2.1.13",
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^5.0.4",
+    "mqtt": "^5.18.0",
+    "mysql2": "^3.27.0",
+    "occt-import-js": "^0.0.23",
+    "pg": "^8.23.1",
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@tabler/icons-react": "^3.61.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
