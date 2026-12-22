@@ -1,6 +1,7 @@
 /** One customer's inventory: the self-hosted rules, API and agent tools, running against this object's own database. */
 import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
+import { onEasyedaSite } from '../../src/catalog/easyeda';
 import { createLcsc } from '../../src/catalog/lcsc';
 import { Lookup } from '../../src/catalog/lookup';
 import type { BlobStore, CatalogDef, Logger, ModelProvider } from '../../src/core/adapters';
@@ -31,15 +32,23 @@ const DAY = 86_400_000;
 const SOCKET_AGE = 3_600_000;
 const log: Logger = { info: (m, x) => console.log(m, x ?? ''), warn: (m, x) => console.warn(m, x ?? ''), error: (m, x) => console.error(m, x ?? '') };
 
-const lcsc: CatalogDef = { id: 'lcsc', label: 'LCSC and JLCPCB', description: '', runs: 'cloud', options: [], matches: (id) => /^C\d{2,10}$/i.test(id.trim()), create: async (o) => createLcsc(o) };
+const lcsc: CatalogDef = { id: 'lcsc', label: 'LCSC and JLCPCB', description: '', runs: 'cloud', options: [], matches: (id) => /^C\d{2,10}$/i.test(id.trim()), create: async (o) => createLcsc({ ...o, easyeda: false }) };
 
 class CloudParts extends PartMedia {
   readonly log = log;
-  readonly lookup = new Lookup([{ def: lcsc, provider: createLcsc({}) }]);
+  readonly lookup: Lookup;
   private models: Promise<ModelProvider[]> | null = null;
   // A Worker has no home network to protect, and no DNS lookup to protect it with
   protected override allowPrivatePictures = true;
-  constructor(readonly service: InventoryService, private blobs: BlobStore, private keep: (p: Promise<unknown>) => void) { super(); }
+  constructor(readonly service: InventoryService, private blobs: BlobStore, private keep: (p: Promise<unknown>) => void, private easyeda: boolean) {
+    super();
+    this.lookup = new Lookup([{ def: lcsc, provider: createLcsc({ easyeda }) }]);
+  }
+  /** Also covers an address sent in by a putback at home, which does its own lookups. */
+  override async saveImageFrom(partId: string, url: string) {
+    if (!this.easyeda && onEasyedaSite(url)) throw new AppError('feature_off', 'putback cloud does not fetch pictures from EasyEDA or LCSC. Upload your own picture instead.');
+    return super.saveImageFrom(partId, url);
+  }
   features() { return FEATURES; }
   async uses(key: string) { return (await this.fileKeys()).includes(key); }
   feature(id: FeatureId) { if (!FEATURES[id]) throw new AppError('feature_off', 'putback cloud does not do this. It stays with the putback at home.'); }
@@ -47,7 +56,7 @@ class CloudParts extends PartMedia {
   withFiles<T>(fn: (b: BlobStore) => Promise<T>) { return fn(this.blobs); }
   inBackground(what: string, p: Promise<unknown>) { this.keep(p.catch((e: unknown) => log.warn(`${what}: ${e instanceof Error ? e.message : e}`))); }
   protected modelProviders() {
-    return (this.models ??= Promise.all(MODEL_PROVIDERS.map((d) => d.create(resolveOptions(d, {}), { dataDir: '', log }))));
+    return (this.models ??= Promise.all(MODEL_PROVIDERS.filter((d) => this.easyeda || d.id !== 'easyeda').map((d) => d.create(resolveOptions(d, {}), { dataDir: '', log }))));
   }
 }
 
@@ -99,7 +108,7 @@ export class Inventory extends DurableObject<Env> {
 
   private build(blobs: BlobStore) {
     const service = this.service;
-    const parts = new CloudParts(service, blobs, (p) => this.ctx.waitUntil(p));
+    const parts = new CloudParts(service, blobs, (p) => this.ctx.waitUntil(p), this.env.EASYEDA === 'on');
     const mcp = mcpHandler({ service, features: () => FEATURES, lookup: () => parts.lookup, addFromCatalog: (p, extra, who) => parts.addFromCatalog(p, extra, who, { withModel: true }), publicUrl: () => '', appName: () => NAME });
 
     const app = new Hono<AppEnv>();

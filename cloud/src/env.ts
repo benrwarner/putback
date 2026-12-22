@@ -9,6 +9,11 @@ export interface Env {
   ASSETS?: Fetcher;
   /** The billing Worker, which serves the sign-in, plan and checkout pages under this address. */
   BILLING?: Fetcher;
+  /**
+   * "on" lets the hosted service ask EasyEDA for photos, maker names and exact 3D models. Off by default: EasyEDA's
+   * terms are for personal use. A self-hosted putback is not affected by this.
+   */
+  EASYEDA?: string;
   /** Photos and 3D files each account may keep. */
   FILE_LIMIT_MB?: string;
 }

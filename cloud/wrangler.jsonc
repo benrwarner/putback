@@ -17,7 +17,7 @@
   // Photos, 3D files and the nightly copy of each inventory
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud" }],
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "8480", "simple": { "limit": 600, "period": 60 } }],
-  "vars": { "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" },
+  "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" },
 
   // A separate copy for trying things out: `wrangler deploy --env test`
   "env": {
@@ -30,7 +30,7 @@
       "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "../billing/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
       "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
-      "vars": { "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" }
+      "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" }
     }
   }
 }

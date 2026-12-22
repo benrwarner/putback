@@ -8,6 +8,14 @@ The hosted version of putback's storage and agent access. Self-hosting does not 
 - A copy of each inventory that changed is written to R2 once a day, and the last month is kept.
 - Accounts, tokens and subscriptions come from the D1 database made by [`billing/`](../billing). When a plan ends the inventory becomes read-only, and export keeps working.
 
+## EasyEDA is off here
+
+EasyEDA's component service is meant for personal use, so the hosted copy doesn't ask it for anything and doesn't fetch
+pictures from EasyEDA or LCSC addresses. Lookups still come from jlcsearch, and 3D models are KiCad's package models
+(CC-BY-SA 4.0 with the KiCad library exception, shown with a source link on each part). There is no automatic photo:
+people upload their own. To switch EasyEDA back on, set `EASYEDA` to `"on"` in `wrangler.jsonc` and deploy.
+A self-hosted putback keeps using EasyEDA.
+
 ## In a browser
 
 The same web app a self-hosted putback serves, with a Home page on top. Sign in with the emailed link; `/signin`,
