@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "migrations" }],
-  // Not secret. Fill in from `npm run stripe:setup`. Checkout stays closed while these are empty.
-  "vars": { "PRICE_CLOUD": "", "PORTAL_CONFIG_ID": "", "PORTAL_LOGIN_URL": "", "ALLOW_LIVE": "false" }
+  // Not secret. These are SANDBOX values from `npm run stripe:setup`; replace them all before going live.
+  "vars": {
+    "PRICE_CLOUD": "price_1UpLSBGRfloTfxDyfShggUB7",
+    "PORTAL_CONFIG_ID": "bpc_1UpLOnGRfloTfxDyY5ODbab8",
+    "PORTAL_LOGIN_URL": "https://billing.stripe.com/p/login/test_9B600j1Ogc0z7qh38QdQQ00",
+    "ALLOW_LIVE": "false"
+  }
 }
