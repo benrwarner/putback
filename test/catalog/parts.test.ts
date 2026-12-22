@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classify } from '../../src/catalog/categories.js';
 import { createDigikey } from '../../src/catalog/digikey.js';
-import { forgetEasyeda, parseEasyeda } from '../../src/catalog/easyeda.js';
+import { forgetEasyeda, onEasyedaSite, parseEasyeda } from '../../src/catalog/easyeda.js';
 import { firstPrice, fromJlcRow } from '../../src/catalog/jlc.js';
 import { createLcsc, parseJlcsearch } from '../../src/catalog/lcsc.js';
 import { createMouser, money, parseMouser } from '../../src/catalog/mouser.js';
@@ -89,6 +89,15 @@ describe('lcsc', () => {
   it('still answers when EasyEDA fails', async () => {
     fakeWeb({ 'components/list.json': LIST_C25804 });
     expect((await createLcsc({}).lookup('C25804'))[0]).toMatchObject({ id: 'C25804', manufacturer: '' });
+  });
+  it('never asks EasyEDA when the hosted service switches it off', async () => {
+    const calls = fakeWeb({ 'components/list.json': { components: [] }, 'easyeda.com/api': C88224 });
+    expect(await createLcsc({ easyeda: false }).lookup('C88224')).toEqual([]);
+    expect(calls.map((c) => c.url)).toEqual(['https://jlcsearch.tscircuit.com/components/list.json?search=C88224&full=true']);
+  });
+  it('knows an EasyEDA or LCSC address', () => {
+    for (const u of ['https://assets.lcsc.com/a.jpg', 'https://easyeda.com/x', 'http://image.szlcsc.com./a.png']) expect(onEasyedaSite(u)).toBe(true);
+    for (const u of ['https://example.com/lcsc.com.png', 'https://notlcsc.com/a.jpg', 'nonsense']) expect(onEasyedaSite(u)).toBe(false);
   });
   it('finds the 3D outline in the footprint', () => {
     expect(parseEasyeda(C2040.result)!.modelId).toBe('76b360a9d4c54384a4e47d7e5af156df');

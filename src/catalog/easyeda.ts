@@ -50,3 +50,7 @@ export function easyedaPart(id: string): Promise<EasyedaPart | null> {
   return p;
 }
 export const forgetEasyeda = () => known.clear();
+/** A picture or file address on EasyEDA or LCSC, which the hosted service doesn't fetch unless EasyEDA is switched on there. */
+export function onEasyedaSite(url: string): boolean {
+  try { return /(^|\.)(easyeda|lcsc|szlcsc)\.com\.?$/i.test(new URL(url).hostname); } catch { return false; }
+}

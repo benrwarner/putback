@@ -23,7 +23,9 @@ function fromEasyeda(e: EasyedaPart): CatalogPart {
 
 export function createLcsc(options: Options): CatalogProvider {
   const limit = new RateLimit('LCSC search', 60);
-  const details = options['details'] !== false && options['details'] !== 'false';
+  // The hosted service passes `easyeda: false`: then EasyEDA is never asked, not even for a number jlcsearch doesn't know
+  const easyeda = options['easyeda'] !== false;
+  const details = easyeda && options['details'] !== false && options['details'] !== 'false';
   const ask = async (path: string) => { limit.take(); return parseJlcsearch(await fetchJson(API + path, { label: 'LCSC search (jlcsearch)' })); };
 
   return {
@@ -37,7 +39,7 @@ export function createLcsc(options: Options): CatalogProvider {
       const hit = found.status === 'fulfilled' ? found.value.find((p) => p.id === id) : undefined;
       const more = extra.status === 'fulfilled' ? extra.value : null;
       if (hit) return [{ ...hit, manufacturer: hit.manufacturer || more?.manufacturer || '', ...(more?.imageUrl && { imageUrl: more.imageUrl }) }];
-      const second = more ?? (details ? null : await easyedaPart(id));
+      const second = more ?? (details || !easyeda ? null : await easyedaPart(id));
       if (second) return [fromEasyeda(second)];
       if (found.status === 'rejected') throw found.reason;
       return [];
