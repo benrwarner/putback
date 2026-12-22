@@ -42,6 +42,11 @@ export function Metrics({ s, small }: { s: Summary; small: boolean }) {
     parts = parts.flatMap((p) => (p.key === 'reserved' ? [] : p.key === 'available' ? [{ ...p, word: `available, ${short(s.reserved)} reserved` }] : [p]));
     cells = bar(short);
   }
+  // Larger text on a small tablet can still be too much: projects and the bench become one block of parts in use
+  if (box && width(cells) > box.w + 4 && s.inProjects && s.onBench) {
+    parts = parts.flatMap((p) => (p.key === 'bench' ? [] : p.key === 'projects' ? [{ ...p, value: s.inProjects + s.onBench, word: 'in use' }] : [p]));
+    cells = bar(short);
+  }
   const big = (n: number) => (n >= (small ? 10_000 : innerWidth < 1200 ? 100_000 : 1_000_000) ? short(n) : num(n));
   const share = (n: number) => `${Math.round((n / s.units) * 100)}% of everything owned`;
   return (

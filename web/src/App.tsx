@@ -1,4 +1,4 @@
-import { IconFolders, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
+import { IconFolders, IconHome, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
 import { Toasts } from './components/Toasts';
@@ -13,6 +13,9 @@ import { FirstRun, Setup } from './views/Setup';
 import { Wall } from './views/Wall';
 
 const ShopMap = lazy(async () => ({ default: (await import('./views/ShopMap')).ShopMap }));
+// Only putback cloud shows these, so a putback at home never downloads them
+const Home = lazy(async () => ({ default: (await import('./views/Home')).Home }));
+const Account = lazy(async () => ({ default: (await import('./views/Account')).Account }));
 const Receive = lazy(async () => ({ default: (await import('./views/Receive')).Receive }));
 
 export function App() {
@@ -27,8 +30,22 @@ export function App() {
   useEffect(() => { if (app) document.documentElement.dataset.motion = app.features.motion ? 'on' : 'off'; }, [app]);
 
   if (!app) return online ? null : <Empty title="Can’t reach putback" actions={<button type="button" className="btn btn-main" onClick={load}>Try again</button>}>Check that the server is running and that this device is on the same network. This page keeps trying.</Empty>;
-  if (app.authRequired && !app.authed) return <Login name={app.name} onDone={load} />;
+  if (app.authRequired && !app.authed) return app.hosted ? <SignIn /> : <Login name={app.name} onDone={load} />;
   return <DataProvider app={app} reloadApp={load} online={online}>{(loaded) => <Shell loaded={loaded} />}</DataProvider>;
+}
+
+/** The email link is sent by the accounts service, on a page of its own, so this is a full page load. */
+function SignIn() {
+  return (
+    <main className="login">
+      <div className="signin">
+        <h1>Your parts, from anywhere</h1>
+        <p>Sign in with your email to see your putback cloud inventory. We send you a link, so there is no password.</p>
+        <a className="btn btn-main btn-big" href="/signin">Sign in with email</a>
+        <a className="btn btn-quiet" href="/plans">See the plan</a>
+      </div>
+    </main>
+  );
 }
 
 function Login({ name, onDone }: { name: string; onDone(): Promise<void> }) {
@@ -48,13 +65,18 @@ function Login({ name, onDone }: { name: string; onDone(): Promise<void> }) {
   );
 }
 
-const NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/map', label: 'Map', Icon: IconMap2 }, { to: '/projects', label: 'Projects', Icon: IconFolders }] as const;
+const HOME_NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/map', label: 'Map', Icon: IconMap2 }, { to: '/projects', label: 'Projects', Icon: IconFolders }];
+// Signed in to the cloud you are away from the drawers, so it opens on what needs attention
+const CLOUD_NAV = [{ to: '/', label: 'Home', Icon: IconHome }, { to: '/wall', label: 'Wall', Icon: IconLayoutGrid }, ...HOME_NAV.slice(1)];
 
 function Shell({ loaded }: { loaded: boolean }) {
   const { app, online } = useData();
   const { path, params } = useRoute();
   const small = useNarrow();
   const first = !app.setupDone;
+  const hosted = !!app.hosted, locked = app.writable === false;
+  const NAV = hosted ? CLOUD_NAV : HOME_NAV;
+  const gear = hosted ? { to: '/account', label: 'Account', Icon: IconUserCircle } : { to: '/setup', label: 'Setup', Icon: IconSettings };
   const on = (to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
 
   useEffect(() => {
@@ -68,36 +90,41 @@ function Shell({ loaded }: { loaded: boolean }) {
   }, [first, path]);
 
   if (first) return <main className="app-first">{loaded && <FirstRun />}<Toasts /></main>;
-  const link = ({ to, label, Icon }: (typeof NAV)[number]) => <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined}><Icon aria-hidden />{label}</Link>;
-  const add = <button type="button" className="btn btn-main add" onClick={() => openAdd()}><IconPlus aria-hidden />Add part</button>;
+  const link = ({ to, label, Icon }: (typeof HOME_NAV)[number]) => <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined}><Icon aria-hidden />{label}</Link>;
+  // Home has its own large Add button, so it is not offered twice there
+  const add = !locked && !(hosted && path === '/') && <button type="button" className="btn btn-main add" aria-label="Add part" onClick={() => openAdd()}><IconPlus aria-hidden />{small ? 'Add' : 'Add part'}</button>;
+  const settings = <Link to={gear.to} className="icon-btn" aria-label={gear.label} aria-current={on(gear.to) ? 'page' : undefined}><gear.Icon aria-hidden /></Link>;
   const part = params.get('part'), id = path.match(/^\/projects\/([^/]+)/)?.[1];
   return (
     <div className="app">
       <header className="top">
         <Link to="/" className="brand">{app.name}</Link>
-        {small ? <Link to="/setup" className="icon-btn" aria-label="Setup" aria-current={on('/setup') ? 'page' : undefined}><IconSettings aria-hidden /></Link> : <>
+        {small ? settings : <>
           <nav aria-label="Main">{NAV.map(link)}</nav>
           {add}
-          <Link to="/setup" className="icon-btn" aria-label="Setup" aria-current={on('/setup') ? 'page' : undefined}><IconSettings aria-hidden /></Link>
+          {settings}
         </>}
       </header>
       {!online && <p className="offline" role="alert">putback is not answering. This is the last stock it knew. Trying again on its own.</p>}
       {online && app.cloud && !app.cloud.online && <p className="offline" role="alert">No link to putback cloud. This is the last stock it knew, and it can’t be changed until the link is back.</p>}
+      {locked && <p className="offline lapsed" role="status"><span>There is no active plan, so this is read-only. Everything is here to look at and download.</span><a className="btn" href="/plans">See the plan</a></p>}
       <main>
         {!loaded ? null
-          : path === '/' ? <Wall />
+          : hosted && path === '/' ? <Suspense fallback={null}><Home /></Suspense>
+          : hosted && (path === '/account' || path.startsWith('/account/') || path.startsWith('/setup')) ? <Suspense fallback={null}><Account tab={path.split('/')[2] ?? ''} /></Suspense>
+          : path === '/' || (hosted && path === '/wall') ? <Wall />
           : path === '/find' ? <Find />
           : path === '/map' ? <Suspense fallback={null}><ShopMap /></Suspense>
           : id ? <Project key={id} id={id} />
           : path === '/projects' ? <Projects />
           : path.startsWith('/setup') ? <Setup tab={path.split('/')[2] ?? ''} />
-          : <Empty title="Nothing here" actions={<Link className="btn btn-main" to="/">Back to the wall</Link>}>This address does not belong to anything.</Empty>}
+          : <Empty title="Nothing here" actions={<Link className="btn btn-main" to="/">{hosted ? 'Back to Home' : 'Back to the wall'}</Link>}>This address does not belong to anything.</Empty>}
       </main>
-      {small && <nav className="bottom" aria-label="Main">{NAV.map(link)}{add}</nav>}
+      {small && <nav className="bottom" aria-label="Main" style={{ gridTemplateColumns: `repeat(${NAV.length + (add ? 1 : 0)}, 1fr)` }}>{NAV.map(link)}{add}</nav>}
       <Toasts />
       {loaded && part && <PartPanel key={part} id={part} />}
-      {loaded && !part && params.has('add') && <AddPart start={params.get('text') ?? ''} />}
-      {loaded && !part && params.has('receive') && <Suspense fallback={null}><Receive /></Suspense>}
+      {loaded && !part && !locked && params.has('add') && <AddPart start={params.get('text') ?? ''} />}
+      {loaded && !part && !locked && params.has('receive') && <Suspense fallback={null}><Receive /></Suspense>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 name: Test cloud
 on:
-  push: { branches: [main], paths: ["cloud/**", "src/**", "billing/**"] }
-  pull_request: { paths: ["cloud/**", "src/**", "billing/**"] }
+  push: { branches: [main], paths: ["cloud/**", "src/**", "billing/**", "web/**"] }
+  pull_request: { paths: ["cloud/**", "src/**", "billing/**", "web/**"] }
 permissions: { contents: read }
 jobs:
   test:

@@ -13,7 +13,7 @@ export const secret = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 export const hash = async (s: string) => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
 export interface Account { id: string; email: string; customer_id: string | null }
-export interface Token { id: string; name: string; created_at: number; last_used_at: number | null }
+export interface Token { id: string; name: string; created_at: number; last_used_at: number | null; /** set for an app that signed in by itself */ client_id: string | null }
 
 export function cleanEmail(v: unknown): string | null {
   const email = typeof v === 'string' ? v.trim().toLowerCase() : '';
@@ -72,7 +72,7 @@ export const signOut = async (db: D1Database, req: Request) => db.prepare('DELET
 export const signOutEverywhere = (db: D1Database, account: string) => db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(account).run();
 
 export const tokens = async (db: D1Database, account: string) =>
-  (await db.prepare('SELECT id, name, created_at, last_used_at FROM tokens WHERE account_id = ? ORDER BY created_at').bind(account).all<Token>()).results;
+  (await db.prepare('SELECT id, name, created_at, last_used_at, client_id FROM tokens WHERE account_id = ? ORDER BY created_at').bind(account).all<Token>()).results;
 
 /** Returns the new token, which can't be read again, or null when the account has too many. */
 export async function createToken(db: D1Database, account: string, name: string, now = Date.now()): Promise<string | null> {
@@ -90,6 +90,9 @@ export async function authenticate(db: D1Database, req: Request, now = Date.now(
   if (!token) return null;
   const row = await db.prepare('UPDATE tokens SET last_used_at = ?1 WHERE hash = ?2 AND (expires_at IS NULL OR expires_at > ?1) RETURNING account_id').bind(now, await hash(token)).first<{ account_id: string }>();
   if (!row) return null;
-  const paid = await db.prepare(`SELECT 1 FROM subscriptions WHERE account_id = ? AND status IN (${ENTITLED.map(() => '?').join(',')})`).bind(row.account_id, ...ENTITLED).first();
-  return { account: row.account_id, entitled: !!paid };
+  return { account: row.account_id, entitled: await entitled(db, row.account_id) };
 }
+
+/** Whether this account's plan lets it change things. */
+export const entitled = async (db: D1Database, account: string) =>
+  !!(await db.prepare(`SELECT 1 FROM subscriptions WHERE account_id = ? AND status IN (${ENTITLED.map(() => '?').join(',')})`).bind(account, ...ENTITLED).first());

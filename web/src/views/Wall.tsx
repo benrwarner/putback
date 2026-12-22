@@ -13,7 +13,7 @@ import { Metrics } from './Metrics';
 let lastPage = 0; // the wall comes back where you left it
 
 export function Wall() {
-  const { parts, summary, tag, toast, reload } = useData();
+  const { app, parts, summary, tag, toast, reload } = useData();
   const small = useNarrow();
   const tight = useNarrow('(max-width: 899px)');
   const wide = useNarrow('(min-width: 1500px)');
@@ -66,9 +66,9 @@ export function Wall() {
 
   if (!parts.length) return (
     <div className="wall-view">
-      <Empty title="Your wall is empty" actions={<>
+      <Empty title="Your wall is empty" actions={app.writable !== false && <>
         <button type="button" className="btn btn-main" onClick={() => openAdd()}>Add your first part</button>
-        <Busy on={busy} className="btn" onClick={async () => { setBusy(true); try { await api.sample(); await reload(); toast('Loaded sample parts'); } catch (e) { toast(message(e), { tone: 'error' }); } setBusy(false); }}>Load sample parts</Busy>
+        {!app.hosted && <Busy on={busy} className="btn" onClick={async () => { setBusy(true); try { await api.sample(); await reload(); toast('Loaded sample parts'); } catch (e) { toast(message(e), { tone: 'error' }); } setBusy(false); }}>Load sample parts</Busy>}
       </>}>Each part gets a drawer here. Give it a shelf and a bucket number and you will always find it.</Empty>
     </div>
   );

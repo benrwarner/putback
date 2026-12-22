@@ -41,7 +41,9 @@ function grid(parts: PartView[], rows: number, cols: number, taken: string[] = [
 const shapeOf = (rows: number, cols: number) => Math.min(2, Math.max(0.6, (cols * 1.6) / rows));
 
 export function ShopMap() {
-  const { parts, reload, toast } = useData();
+  const { app, parts, reload, toast } = useData();
+  // A lapsed cloud plan may look at the map, not change it
+  const locked = app.writable === false;
   const { params } = useRoute();
   const { data: units, error } = useLoad(api.map, 'map');
   const [adding, setAdding] = useState(false);
@@ -70,7 +72,7 @@ export function ShopMap() {
   if (!units) return error ? <Empty title="The map can’t be opened">{error}</Empty> : null;
   if (!unit) return (
     <div className="map-view">
-      <Empty title="Draw your shop" actions={<>
+      <Empty title="Draw your shop" actions={!locked && <>
         {shelvesOf(parts).length > 0 && <Busy on={busy} className="btn btn-main btn-big" onClick={fromShelves}>Start from my shelf names</Busy>}
         <button type="button" className={`btn btn-big ${shelvesOf(parts).length ? '' : 'btn-main'}`} onClick={() => setAdding(true)}>Add a photo or a shape</button>
       </>}>Take a photo of a rack or cabinet and tap each shelf, or use a plain drawing. When you look for a part, its shelf lights up.</Empty>
@@ -86,10 +88,10 @@ export function ShopMap() {
         {units.length === 1 ? <h1 data-clamp>{unit.name}</h1>
           : units.length <= 4 ? <Choice label="Unit" value={unit.id} options={units.map((u) => ({ value: u.id, label: u.name }))} onChange={pick} />
           : <select aria-label="Unit" value={unit.id} onChange={(e) => pick(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
-        <div className="map-actions">
+        {!locked && <div className="map-actions">
           <button type="button" className="btn" onClick={() => setEditing(unit.id)}><IconPencil aria-hidden />Edit</button>
           <button type="button" className="btn" onClick={() => setAdding(true)}><IconPlus aria-hidden />New unit</button>
-        </div>
+        </div>}
       </div>
       {shown && (
         <div className="map-found" role="status">
