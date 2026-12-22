@@ -1,6 +1,6 @@
 import type { Summary } from '../../../src/core/types';
 import { Link } from '../components/Bits';
-import { useBox } from '../lib/fit';
+import { useBox, textScale } from '../lib/fit';
 import { num, plural, short } from '../lib/labels';
 import { href } from '../lib/route';
 
@@ -32,7 +32,7 @@ export function Metrics({ s, small }: { s: Summary; small: boolean }) {
   ].filter((p) => p.value > 0);
   const size = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--metric')) || 60;
   const width = (cells: ReturnType<typeof layoutBar>) => cells.reduce((n, c) => n + c.fill + (c.outside ? c.room : 0) + 2, 0);
-  const bar = (write?: typeof num) => layoutBar(parts, box!.w, size * 0.74, 9.2, write);
+  const bar = (write?: typeof num) => layoutBar(parts, box!.w, size * 0.74, 9.2 * textScale(), write);
   let cells = box && s.units && !small ? bar() : [];
   if (box && width(cells) > box.w + 4) cells = bar(short);
   const big = (n: number) => (n >= (small ? 10_000 : innerWidth < 1200 ? 100_000 : 1_000_000) ? short(n) : num(n));

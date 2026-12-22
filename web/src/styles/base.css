@@ -2,7 +2,7 @@
   --cabinet: #dce4e8; --front: #f6fafb; --ink: #10262f; --quiet: #4c626c; --line: #b4c3ca; --edge: #687f8a;
   --use: #1d6fa5; --on-use: #fff; --tape: #f4b811; --on-tape: #10262f; --out: #b3261e; --on-out: #fff;
   --stock: #c0d2da; --stock-edge: #86a0ac; --hole: #d0dae0; --scrim: rgb(16 38 47 / .38);
-  --metric: 60px; --pad: 20px; --touch: 40px;
+  --metric: 60px; --pad: 20px; --touch: 40px; --zoom: 1;
   color-scheme: light;
   font: 400 clamp(16px, .5vw + 8.8px, 21px)/1.4 'Archivo Variable', Archivo, system-ui, sans-serif;
 }
@@ -15,6 +15,9 @@
 @media (min-width: 1800px) and (min-height: 900px) { :root { --metric: 84px; --pad: 28px; } }
 @media (max-height: 760px), (max-width: 1100px) { :root { --metric: 48px; --pad: 16px; } }
 @media (max-width: 699px) { :root { --metric: 32px; --pad: 12px; --touch: 44px; } }
+
+/* larger text, chosen on each screen. Sizes in rem follow; sizes in px multiply by --zoom */
+:root[data-text=large] { font-size: clamp(20px, .625vw + 11px, 26px); --zoom: 1.25; --touch: 48px; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
@@ -78,6 +81,7 @@ svg.tabler-icon { flex: none; width: 1.35em; height: 1.35em; }
 .link { text-decoration: underline; font-weight: 650; text-underline-offset: 2px; }
 
 input:not([type=file]), select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; background: var(--front); border: 1.5px solid var(--edge); border-radius: 4px; }
+input[type=file] { max-width: 100%; }
 input:disabled, select:disabled { color: var(--quiet); background: transparent; }
 ::placeholder { color: var(--quiet); opacity: 1; }
 label, .as-label { display: block; font-weight: 600; margin-bottom: 5px; }
@@ -126,7 +130,7 @@ label, .as-label { display: block; font-weight: 600; margin-bottom: 5px; }
   .top { min-height: 48px; padding: 2px 6px 2px var(--pad); }
   .top .icon-btn { margin-left: auto; }
   .app > main { padding-bottom: 8px; }
-  input:not([type=file]), select, textarea { font-size: 16px; }
+  input:not([type=file]), select, textarea { font-size: calc(16px * var(--zoom)); }
 }
 .login, .app-first { height: 100dvh; }
 .login { display: grid; place-items: center; padding: 20px; }
