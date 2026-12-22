@@ -43,6 +43,7 @@ export const setupTest = z.object({ kind: z.enum(['store', 'files', 'connection'
 export const moveStorage = z.object({ adapter: adapterId, options: options.default({}), copy: z.boolean(), overwrite: z.boolean().optional() });
 export const moveFiles = moveStorage.omit({ overwrite: true });
 export const cloudConnect = z.object({ url: z.string().min(1).max(500), token: z.string().trim().min(8).max(500) });
+export const cloudPreview = z.object({ url: z.string().min(1).max(500).optional(), token: z.string().trim().min(8).max(500).optional() });
 export const login = z.object({ token: z.string().max(500) });
 
 const catalogPart = z.object({

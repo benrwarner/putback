@@ -116,7 +116,9 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
   api.use('*', async (c, next) => {
     if (!rt.cloud || c.req.method === 'GET' || c.req.method === 'HEAD') return next();
     const path = c.req.path.slice('/api/v1'.length);
-    if (/^\/(setup(\/cloud|\/test)?|library(\/install)?|import\/preview)$/.test(path)) return next();
+    if (/^\/(setup(\/cloud(\/preview|\/move|\/home)?|\/test)?|library(\/install)?|import\/preview)$/.test(path)) return next();
+    // A zip backup is unpacked here and sent on piece by piece; the cloud only reads the plain kind
+    if (path === '/restore' && c.req.header('content-type')?.split(';')[0]!.trim().toLowerCase() === 'application/zip') return next();
     if (path === '/import' || path === '/sample') throw new AppError('conflict', 'This is not available in putback cloud yet.');
     if (path.startsWith('/setup/')) throw new AppError('conflict', 'Disconnect from putback cloud before moving what is stored here.');
     return rt.cloud.forward(c.req.raw);

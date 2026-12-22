@@ -29,6 +29,9 @@ export interface LookupResult { query: string; scanned?: { quantity?: number }; 
 export interface LibraryInfo { installed: boolean; parts: number; updatedAt: string | null; sources: { id: string; label: string; description: string; sizeNote: string }[] }
 export type MoveKind = 'use' | 'return' | 'restock' | 'consume';
 
+export interface MoveCounts { parts: number; projects: number; files: number }
+export interface Moved extends MoveCounts { missing: number; backup: string | null }
+
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) { super(message); }
 }
@@ -97,6 +100,9 @@ export const api = {
   testAdapter: (b: { kind: 'store' | 'files' | 'connection' | 'catalog' | 'importer'; adapter: string; options: Options; id?: string }) => post<{ ok: boolean; message: string }>('/setup/test', b),
   connectCloud: (b: { url: string; token: string }) => post<unknown>('/setup/cloud', b),
   disconnectCloud: () => call<unknown>('DELETE', '/setup/cloud'),
+  previewMove: (b: { url?: string; token?: string } = {}) => post<{ here: MoveCounts | null; there: MoveCounts }>('/setup/cloud/preview', b),
+  moveToCloud: (b: { url: string; token: string }) => post<{ moved: Moved }>('/setup/cloud/move', b),
+  bringHome: () => post<{ moved: Moved }>('/setup/cloud/home'),
   switchStorage: (b: { adapter: string; options: Options; copy: boolean; overwrite?: boolean }) => post<unknown>('/setup/storage', b),
   switchFiles: (b: { adapter: string; options: Options; copy: boolean }) => post<unknown>('/setup/files', b),
   library: () => get<LibraryInfo>('/library'),
