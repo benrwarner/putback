@@ -19,7 +19,9 @@
     "test": {
       "name": "putback-cloud-test",
       "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
-      "d1_databases": [{ "binding": "DB", "database_name": "putback-cloud-test", "database_id": "41fb8a83-f8ea-4487-9d0b-43c3e1677ed0", "migrations_dir": "../billing/migrations" }],
+      // The sandbox accounts database, so signing in there gives a token that works here. billing/ owns its tables:
+      // never apply migrations to it from here. migrations_dir is for the local test database.
+      "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "../billing/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
       "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
       "vars": { "FILE_LIMIT_MB": "1024" }

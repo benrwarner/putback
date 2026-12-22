@@ -43,13 +43,11 @@ npm run typecheck && npm test
 
 ## Deploy
 
-`wrangler deploy --env test` makes a separate copy with its own database and bucket. Create them once, put the database id in `wrangler.jsonc`, then apply the account tables:
+`wrangler deploy --env test` makes a separate copy with its own bucket and inventories. It reads accounts from the sandbox billing database, so make a token on that account page to use it. Create the bucket once:
 
 ```sh
-npx wrangler d1 create putback-cloud-test
 npx wrangler r2 bucket create putback-cloud-test
-npx wrangler d1 migrations apply DB --env test --remote
 npx wrangler deploy --env test
 ```
 
-The real one (`wrangler deploy`) uses the billing database and a bucket called `putback-cloud`.
+The real one (`wrangler deploy`) uses a bucket called `putback-cloud`. Before going live, give the test copy a database of its own.
