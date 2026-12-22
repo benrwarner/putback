@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "putback-cloud",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inventory"] }],
+  // The accounts database made by billing/. This Worker reads tokens and subscriptions from it and notes when a token was last used.
+  "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80" }],
+  // Photos, 3D files and the nightly copy of each inventory
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud" }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "8480", "simple": { "limit": 600, "period": 60 } }],
+  "vars": { "FILE_LIMIT_MB": "1024" },
+
+  // A separate copy for trying things out: `wrangler deploy --env test`
+  "env": {
+    "test": {
+      "name": "putback-cloud-test",
+      "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
+      "d1_databases": [{ "binding": "DB", "database_name": "putback-cloud-test", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../billing/migrations" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
+      "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
+      "vars": { "FILE_LIMIT_MB": "1024" }
+    }
+  }
+}

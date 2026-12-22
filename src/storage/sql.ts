@@ -9,6 +9,8 @@ export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 /** The only thing each database has to provide. SQL is written with `?` placeholders. */
 export interface SqlDriver {
   dialect: Dialect;
+  /** The most `?` one statement may carry, where the database sets a low limit. */
+  maxParams?: number;
   /** Runs fn on one connection between BEGIN and COMMIT; rolls back if it throws. Reads must see one consistent snapshot. */
   tx<T>(mode: 'read' | 'write', fn: (q: Query) => Promise<T>): Promise<T>;
   close(): Promise<void>;
@@ -60,12 +62,12 @@ const toMovement = (r: Row) => ({ id: r.id, at: r.at, kind: r.kind, partId: r.pa
 class SqlTx implements StoreTx {
   /** Writes to one table are held back and sent together, so a restore over the internet is not one round trip per row. */
   private pending: { table: Table; rows: unknown[][] } | null = null;
-  constructor(private q: Query, private dialect: Dialect) {}
+  constructor(private q: Query, private dialect: Dialect, private maxParams = Infinity) {}
 
   private async write(table: Table, row: unknown[]) {
     const p = this.pending;
     // One statement may not touch the same id twice
-    if (p && (p.table !== table || p.rows.length >= BATCH || (table !== 'pb_movements' && p.rows.some((r) => r[0] === row[0])))) await this.flush();
+    if (p && (p.table !== table || p.rows.length >= Math.min(BATCH, Math.floor(this.maxParams / COLUMNS[table].length)) || (table !== 'pb_movements' && p.rows.some((r) => r[0] === row[0])))) await this.flush();
     (this.pending ??= { table, rows: [] }).rows.push(row);
   }
   async flush() {
@@ -159,7 +161,7 @@ export class SqlStore implements Store {
       // One writer at a time across every putback process. Rules such as "project names are unique" and "no parts left
       // in a deleted project" span rows, so locking single rows would not be enough. SQLite's BEGIN IMMEDIATE does the same.
       if (!opts.readonly && driver.dialect !== 'sqlite') await q('SELECT version FROM pb_meta WHERE id = 1 FOR UPDATE');
-      const t = new SqlTx(q, driver.dialect);
+      const t = new SqlTx(q, driver.dialect, driver.maxParams);
       const out = await fn(t);
       await t.flush();
       return out;

@@ -35,7 +35,7 @@ export function webFiles(dir = join(ROOT, 'dist', 'web')) {
       const zip = c.req.header('accept-encoding')?.includes('gzip') ? await readFile(`${file}.gz`).catch(() => null) : null;
       const data = zip ?? await readFile(file).catch(() => null);
       // Never answer a missing script with the page: the browser would try to run HTML
-      if (data) return c.body(data, 200, { 'Content-Type': MIME[ext] ?? 'application/octet-stream', 'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', Vary: 'Accept-Encoding', ...(zip && { 'Content-Encoding': 'gzip' }) });
+      if (data) return c.body(data as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': MIME[ext] ?? 'application/octet-stream', 'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', Vary: 'Accept-Encoding', ...(zip && { 'Content-Encoding': 'gzip' }) });
       if (path.startsWith('/assets/') || MIME[ext]) return c.text('Not found', 404);
     }
     const html = await readFile(join(root, 'index.html'), 'utf8').catch(() => null);
