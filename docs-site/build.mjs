@@ -1,5 +1,5 @@
 // Turns pages/*.md into dist/. Fails on a link or anchor that goes nowhere.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -161,4 +161,10 @@ cpSync(join(here, 'images'), join(out, 'images'), { recursive: true });
 const font = createRequire(import.meta.url).resolve('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2');
 mkdirSync(join(out, 'fonts'), { recursive: true });
 cpSync(font, join(out, 'fonts/archivo.woff2'));
+rmSync(join(out, '_headers'), { force: true });
+
+/* The files travel inside the Worker's script, so one `wrangler deploy` publishes everything from anywhere */
+const files = Object.fromEntries(readdirSync(out, { recursive: true }).filter((f) => statSync(join(out, f)).isFile()).sort()
+  .map((f) => [`/${f.replaceAll('\\', '/')}`, readFileSync(join(out, f)).toString('base64')]));
+write('../dist-worker/files.js', `export default ${JSON.stringify(files)};\n`);
 console.log(`Built ${pages.length} pages`);
