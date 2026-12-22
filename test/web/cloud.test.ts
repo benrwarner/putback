@@ -102,7 +102,7 @@ describe.each(STATES)('%s', (_, options) => {
         if (options.parts) await reserve(m);
         await p.addInitScript((t) => localStorage.setItem('putback-text', t), text);
         const bad: Record<string, string[]> = {};
-        const views = ['/', '/account', '/account/agents', '/account/data', '/account/screen', ...(options.parts ? ['/wall'] : [])];
+        const views = ['/', '/account', '/account/agents', '/account/data', '/account/appearance', ...(options.parts ? ['/wall'] : [])];
         for (const v of views) {
           await p.goto(m.url + v);
           await p.locator('main > *:not(.offline)').first().waitFor();

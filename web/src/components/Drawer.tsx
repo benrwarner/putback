@@ -13,7 +13,7 @@ export function Drawer({ part, tag }: { part: PartView; tag: string | null }) {
     <button type="button" className={`drawer is-${part.status} ${tag ? 'is-moving' : ''}`} style={style} aria-label={label} title={part.name} data-part={part.id} onClick={() => openPart(part.id)}>
       <span className="window">
         <span className="fill" />
-        {part.bucket && <span className="bucket">{part.bucket}</span>}
+        {part.bucket && <span className="bucket" data-clamp>{part.bucket}</span>}
         <Pic part={part} />
         <span className="count">{n}</span>
         {word && <span className="word">{word}</span>}
