@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { PartView } from '../../../src/core/types';
 import { Busy, Empty, Pager, useNarrow, useSwipe } from '../components/Bits';
 import { Drawer } from '../components/Drawer';
@@ -11,12 +11,14 @@ import { openAdd, openPart } from '../lib/route';
 import { Metrics } from './Metrics';
 
 let lastPage = 0; // the wall comes back where you left it
+const StationLately = lazy(async () => ({ default: (await import('./Station')).StationLately }));
+const PAGE_MS = 12_000;
 
-export function Wall() {
+export function Wall({ station = false, idle = false }: { station?: boolean; idle?: boolean }) {
   const { app, parts, summary, tag, toast, reload } = useData();
   const small = useNarrow();
   const tight = useNarrow('(max-width: 899px)');
-  const wide = useNarrow('(min-width: 1500px)');
+  const wide = useNarrow(station ? '(min-width: 1100px)' : '(min-width: 1500px)');
   const [ref, box] = useBox<HTMLDivElement>();
   const [page, setPage] = useState(lastPage);
   const [busy, setBusy] = useState(false);
@@ -42,10 +44,19 @@ export function Wall() {
   useEffect(() => {
     if (!tag || !layout || tag.at === told.current) return;
     told.current = tag.at;
+    // A station has nobody at it to turn the page, so it turns to the drawer itself
+    if (station) { const to = layout.pages.findIndex((pg) => pg.some((r) => r.some((s) => s.items.some((p) => p.id === tag.partId)))); if (to >= 0) turn(to); return; }
     if (tag.text.startsWith('You ') || rows.some((r) => r.some((s) => s.items.some((p) => p.id === tag.partId)))) return;
     const p = parts.find((x) => x.id === tag.partId);
     if (p) toast(`${tag.text}: ${p.name}`);
-  }, [tag, layout, rows, parts, toast]);
+  }, [tag, layout, rows, parts, toast, station]);
+
+  // Left alone, a station goes round its pages, so everything is seen. A drawer that just moved stays up.
+  useEffect(() => {
+    if (!idle || pages < 2 || tag) return;
+    const t = setTimeout(() => turn((at + 1) % pages), PAGE_MS);
+    return () => clearTimeout(t);
+  }, [idle, pages, at, tag]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -95,7 +106,10 @@ export function Wall() {
             {pages > 1 && <Pager page={at} pages={pages} onPage={turn} />}
           </div>
         </div>
-        {wide && low.length > 0 && <LowList parts={low} />}
+        {wide && (station ? <div className="station-rail">
+          {low.length > 0 && <LowList parts={low} />}
+          <Suspense fallback={null}><StationLately /></Suspense>
+        </div> : low.length > 0 && <LowList parts={low} />)}
       </div>
     </div>
   );
