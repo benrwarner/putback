@@ -152,7 +152,7 @@ function useTry() {
   return { busy, run };
 }
 
-function TextSizePicker() {
+export function TextSizePicker() {
   const [size, pick] = useState<TextSize>(getTextSize);
   return <Choice<TextSize> label="Text size" value={size} options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Larger' }]} onChange={(s) => { setTextSize(s); pick(s); }} />;
 }
@@ -208,10 +208,10 @@ function General({ info, locked, save }: Ctl) {
     <p className="quiet">putback {app.version}</p>
   </>;
 }
-function CopyLine({ text }: { text: string }) {
+export function CopyLine({ text, label = 'Agent address', done = 'Copied the address' }: { text: string; label?: string; done?: string }) {
   const { toast } = useData();
   // The clipboard needs https, which many home servers do not have; the box is selectable either way
-  return <div className="inline copy"><input readOnly aria-label="Agent address" value={text} onFocus={(e) => e.target.select()} />{navigator.clipboard && <button type="button" className="btn" onClick={() => void navigator.clipboard.writeText(text).then(() => toast('Copied the address'))}>Copy</button>}</div>;
+  return <div className="inline copy"><input readOnly aria-label={label} value={text} onFocus={(e) => e.target.select()} />{navigator.clipboard && <button type="button" className="btn" onClick={() => void navigator.clipboard.writeText(text).then(() => toast(done))}>Copy</button>}</div>;
 }
 
 function FeatureTab({ info, locked, save }: Ctl) {
