@@ -7,7 +7,7 @@
 .view-actions { display: flex; gap: 10px; }
 
 /* find */
-.find { flex: 1; min-height: 0; display: grid; grid-template: 64px 1fr / 300px 1fr; gap: 16px 24px; }
+.find { flex: 1; min-height: 0; display: grid; grid-template: 64px 1fr / calc(300px * var(--zoom)) 1fr; gap: 16px 24px; }
 .search { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--front); border: 2px solid var(--ink); border-radius: 4px; }
 .search:focus-within { outline: 3px solid var(--use); outline-offset: 1px; }
 .search input { flex: 1; min-width: 0; border: 0; background: none; padding: 0; font-size: 1.4rem; font-weight: 600; outline: none; height: 100%; }
@@ -45,7 +45,7 @@ button.th[aria-pressed=true] { color: var(--ink); }
 .rows .c-n b { font-size: 1.6rem; font-weight: 800; font-stretch: 118%; font-variant-numeric: tabular-nums; }
 .rows .c-n .state { font-size: .9rem; }
 .only-small { display: none; }
-@media (max-width: 1150px) { .find .tr { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 8.2rem; } .find .c-pn, .find .c-use { display: none; } .find { grid-template-columns: 260px 1fr; } }
+@media (max-width: 1150px) { .find .tr { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 8.2rem; } .find .c-pn, .find .c-use { display: none; } .find { grid-template-columns: calc(260px * var(--zoom)) 1fr; } }
 @media (max-width: 899px) {
   .find { grid-template: 56px 1fr / 1fr; gap: 10px; }
   .search { padding: 0 4px 0 12px; }
@@ -155,8 +155,8 @@ button.th[aria-pressed=true] { color: var(--ink); }
 .first footer .total { margin-right: auto; }
 @media (max-width: 899px) {
   .setup { grid-template: auto 1fr / 1fr; gap: 12px; }
-  .setup-nav { grid-template-columns: repeat(3, 1fr); }
-  .setup-nav a { justify-content: center; padding: 0 6px; text-align: center; font-size: .92rem; background: var(--front); }
+  .setup-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .setup-nav a { justify-content: center; padding: 0 6px; text-align: center; font-size: .92rem; line-height: 1.2; white-space: normal; background: var(--front); }
   .setup-body { padding-right: 4px; }
 }
 @media (max-width: 699px) {

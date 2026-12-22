@@ -6,7 +6,7 @@ import { Pic } from '../components/Pic';
 import { Sheet } from '../components/Sheet';
 import { api, message } from '../lib/api';
 import { useData, useLoad } from '../lib/data';
-import { fitRows, useBox } from '../lib/fit';
+import { fitRows, useBox, textScale } from '../lib/fit';
 import { place, plural, PROJECT_STATUS, short } from '../lib/labels';
 import { go, openPart } from '../lib/route';
 import { filterParts } from '../lib/search';

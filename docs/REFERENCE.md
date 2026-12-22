@@ -21,6 +21,8 @@ Start with `src/core/types.ts`, `adapters.ts`, `service.ts` and `features.ts`: e
 
 **Cloud mode** (`PUTBACK_CLOUD_URL` + `PUTBACK_CLOUD_TOKEN`, or connect in setup): the inventory lives in putback cloud ([cloud/](../cloud)). Changes, lookups that add parts and `/mcp` are forwarded there. A full copy in `cloud-copy.db` is refreshed when the cloud says something changed, and serves reads, connected apps and backups, read-only, when the link is down. The configured storage is not touched. Import and sample data are not available yet.
 
+**First run and text size**: the first run is one screen (name and text size); features and storage are two further screens for those who want them. "Larger text" (first run, or Settings, General) is kept per browser, so a wall and a phone can differ.
+
 **Moving between home and cloud** (Settings, Storage): "Move what is here to the cloud" replaces the cloud inventory with this one, photos and 3D files included, then connects. "Bring it home" copies the cloud inventory into local storage, then disconnects; the cloud keeps its copy. Before either replaces anything, what is replaced is saved as `backups/before-move-<time>.zip` in the data folder. Restoring a zip while connected restores into the cloud. A move to the cloud is limited by what the cloud accepts: 16 MB of inventory and history, plus its photo and 3D file allowance.
 ```ts
 interface AppConfig { setupDone: boolean; name: string; features: Features;

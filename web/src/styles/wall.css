@@ -34,20 +34,20 @@
 .wall-row { display: flex; gap: 8px; }
 .wall .pager { margin-top: auto; }
 .shelf-drawers { display: flex; gap: 8px; }
-.ledge { height: 28px; display: flex; align-items: center; background: var(--line); border-radius: 0 0 2px 2px; padding: 0 10px; font-size: .95rem; font-weight: 700; font-stretch: 85%; white-space: nowrap; overflow: hidden; }
+.ledge { height: calc(28px * var(--zoom)); display: flex; align-items: center; background: var(--line); border-radius: 0 0 2px 2px; padding: 0 10px; font-size: .95rem; font-weight: 700; font-stretch: 85%; white-space: nowrap; overflow: hidden; }
 
 .drawer { container-type: size; position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--front); border: 1.5px solid var(--edge); border-bottom-width: 0; border-radius: 4px 4px 0 0; }
 .drawer:hover { border-color: var(--ink); }
 .drawer:focus-visible { z-index: 3; outline-offset: 1px; }
 .window { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 2px 2px 0 0; }
 .fill { position: absolute; inset: auto 0 0; height: calc(var(--level) * 100%); background: var(--stock); border-top: 2px solid var(--stock-edge); }
-.bucket { position: absolute; z-index: 1; top: 3cqh; left: 4cqw; max-width: 50cqw; padding: .08em .35em; border-radius: 2px; background: var(--front); font-size: clamp(12px, 11cqmin, 30px); line-height: 1.1; font-weight: 700; font-stretch: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bucket { position: absolute; z-index: 1; top: 3cqh; left: 4cqw; max-width: 50cqw; padding: .08em .35em; border-radius: 2px; background: var(--front); font-size: clamp(calc(12px * var(--zoom)), 11cqmin, 30px); line-height: 1.1; font-weight: 700; font-stretch: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer .pic { position: absolute; right: 5cqw; top: 5cqh; width: min(36cqw, 58cqh); aspect-ratio: 1; }
 /* leaves room for the word underneath */
 .drawer.is-low .pic, .drawer.is-out .pic { width: min(32cqw, 43cqh); }
 .drawer .count { position: absolute; left: 6cqw; bottom: 3cqh; font-size: min(42cqh, calc(53cqw / (max(2.2, var(--digits)) * .76))); line-height: .86; white-space: nowrap; font-weight: 800; font-stretch: 125%; letter-spacing: -.03em; }
-.drawer .word { position: absolute; right: 6cqw; bottom: 3cqh; font-size: clamp(13px, 12cqmin, 34px); line-height: 1; font-weight: 750; }
-.drawer .label { flex: none; display: flex; align-items: center; min-height: min(27cqh, 3.3em); padding: 2px 6cqw; background: var(--front); border-top: 1.5px solid var(--line); font-size: clamp(13px, 12cqh, min(32px, 10.5cqw)); font-weight: 600; font-stretch: 78%; line-height: 1.12; }
+.drawer .word { position: absolute; right: 6cqw; bottom: 3cqh; font-size: clamp(calc(13px * var(--zoom)), 12cqmin, 34px); line-height: 1; font-weight: 750; }
+.drawer .label { flex: none; display: flex; align-items: center; min-height: min(27cqh, 3.3em); padding: 2px 6cqw; background: var(--front); border-top: 1.5px solid var(--line); font-size: clamp(calc(13px * var(--zoom)), 12cqh, min(32px, 10.5cqw)); font-weight: 600; font-stretch: 78%; line-height: 1.12; }
 .drawer .label span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 @container (max-height: 92px) { .drawer .label span { -webkit-line-clamp: 1; } }
 .drawer.is-low .label { background: var(--tape); color: var(--on-tape); border-color: var(--tape); }
@@ -59,12 +59,12 @@
 @container (max-aspect-ratio: 1.15) { .drawer .pic { width: min(56cqw, 44cqh); } }
 
 /* the one thing that moves by itself */
-.who { position: absolute; z-index: 2; left: -3px; top: -11px; max-width: calc(100% + 60px); padding: 4px 9px; background: var(--ink); color: var(--cabinet); border-radius: 2px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.who { position: absolute; z-index: 2; left: -3px; top: -11px; max-width: calc(100% + 60px); padding: 4px 9px; background: var(--ink); color: var(--cabinet); border-radius: 2px; font-size: calc(14px * var(--zoom)); font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .drawer.is-moving { z-index: 4; border-color: var(--use); border-width: 3px; container-type: size; animation: slide 4.5s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes slide { 0%, 100% { transform: none; } 9%, 90% { transform: translateY(-5px) scale(1.09); } }
 
 .low-list { width: 17.5rem; flex: none; display: flex; flex-direction: column; gap: 10px; }
-.low-list ul { flex: 1; min-height: 0; display: grid; gap: 8px; align-content: start; grid-auto-rows: 68px; overflow: hidden; }
+.low-list ul { flex: 1; min-height: 0; display: grid; gap: 8px; align-content: start; grid-auto-rows: calc(68px * var(--zoom)); overflow: hidden; }
 .low-list button { width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--front); border-radius: 2px; border-left: 6px solid var(--tape); }
 .low-list button:has(.is-out) { border-color: var(--out); }
 .low-list button:focus-visible { outline-offset: -3px; }
@@ -94,5 +94,5 @@
   .wall-view { gap: 10px; }
   .wall { gap: 8px; }
   .wall-row, .shelf-drawers { gap: 6px; }
-  .ledge { height: 24px; font-size: .85rem; padding: 0 7px; }
+  .ledge { height: calc(24px * var(--zoom)); font-size: .85rem; padding: 0 7px; }
 }

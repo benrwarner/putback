@@ -7,7 +7,7 @@ import { Sheet } from '../components/Sheet';
 import { PartIcon } from '../icons/index';
 import { api, message } from '../lib/api';
 import { useData } from '../lib/data';
-import { fitRows, useBox } from '../lib/fit';
+import { fitRows, useBox, textScale } from '../lib/fit';
 import { CATEGORY_LABEL, place, plural, short, statusWord } from '../lib/labels';
 import { go, openAdd, openPart, setParams, useRoute } from '../lib/route';
 import { asCategory, distinct, filterParts, type Filters, type SortKey } from '../lib/search';
@@ -30,7 +30,7 @@ export function Find() {
   const key = JSON.stringify([f, sort, reverse]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- key covers f, sort and reverse
   const rows = useMemo(() => filterParts(parts, f, sort, reverse), [parts, key]);
-  const { per, rowH } = fitRows((box?.h ?? 0) - 1, small ? 64 : 60, 84, rows.length);
+  const { per, rowH } = fitRows((box?.h ?? 0) - 1, (small ? 64 : 60) * textScale(), 84 * textScale(), rows.length);
   const [cursor, setCursor] = useState(0);
   useEffect(() => setCursor(0), [key]);
   const at = Math.min(cursor, Math.max(0, rows.length - 1));

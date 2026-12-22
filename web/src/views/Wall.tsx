@@ -5,7 +5,7 @@ import { Drawer } from '../components/Drawer';
 import { Pic } from '../components/Pic';
 import { api, message } from '../lib/api';
 import { useData } from '../lib/data';
-import { layoutWall, useBox, type Shelf } from '../lib/fit';
+import { layoutWall, useBox, type Shelf, textScale } from '../lib/fit';
 import { place, shelfName, short } from '../lib/labels';
 import { openAdd, openPart } from '../lib/route';
 import { Metrics } from './Metrics';
@@ -26,9 +26,10 @@ export function Wall() {
     for (const p of parts) m.set(p.shelf, [...(m.get(p.shelf) ?? []), p]);
     return [...m].map(([key, items]): Shelf<PartView> => ({ key, items }));
   }, [parts]);
+  const z = textScale();
   const layout = useMemo(() => box && box.h > 0 ? layoutWall(shelves, box, small
-    ? { gap: 6, ledge: 24, rowGap: 8, min: { w: 106, h: 92 }, pager: 48 }
-    : { gap: 8, ledge: 28, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)), h: Math.max(84, box.h / 7) }, pager: 52 }) : null, [shelves, box, small]);
+    ? { gap: 6, ledge: 24 * z, rowGap: 8, min: { w: 106 * z, h: 92 * z }, pager: 48 }
+    : { gap: 8, ledge: 28 * z, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)) * z, h: Math.max(84 * z, box.h / 7) }, pager: 52 }) : null, [shelves, box, small, z]);
 
   const pages = layout?.pages.length ?? 1;
   const at = Math.min(page, pages - 1);
@@ -102,7 +103,7 @@ export function Wall() {
 
 function LowList({ parts }: { parts: PartView[] }) {
   const [ref, box] = useBox<HTMLUListElement>();
-  const n = box ? Math.max(1, Math.floor((box.h + 8) / 76)) : 0;
+  const n = box ? Math.max(1, Math.floor((box.h + 8) / (68 * textScale() + 8))) : 0;
   const shown = parts.length > n ? n - 1 : n;
   return (
     <aside className="low-list" aria-label="Running low">

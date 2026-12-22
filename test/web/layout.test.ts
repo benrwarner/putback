@@ -1,3 +1,4 @@
+import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { problems, SIZES, start } from './browser';
 
@@ -35,11 +36,34 @@ describe.each(SETS)('$label', ({ parts, long, reserve }) => {
   }, 90_000);
 });
 
+const larger = (page: Page) => page.addInitScript(() => localStorage.setItem('putback-text', 'large'));
+
+it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s with larger text', async (size) => {
+  const mock = await app.mock({ parts: 45, long: true });
+  const { page, errors } = await app.page(size);
+  try {
+    await larger(page);
+    const bad: Record<string, string[]> = {};
+    for (const v of ['/', '/find', '/projects', '/setup', '/setup/features', '/setup/storage', '/setup/data']) {
+      await page.goto(mock.url + v); await page.locator('main > *').first().waitFor(); await page.waitForTimeout(150);
+      const p = await problems(page); if (p.length) bad[v] = p.slice(0, 6);
+    }
+    await page.goto(`${mock.url}/?part=${(await mock.service.listParts())[0]!.id}`); await page.getByRole('dialog').getByText('available of').waitFor(); await page.waitForTimeout(250);
+    const panel = await problems(page, '[role=dialog]'); if (panel.length) bad['part panel'] = panel.slice(0, 6);
+    expect(bad).toEqual({});
+    expect(errors).toEqual([]);
+  } finally { await page.close(); await mock.stop(); }
+}, 90_000);
+
 it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('first run fits %s', async (size) => {
   const mock = await app.mock({ setupDone: false });
   const { page } = await app.page(size);
   await page.goto(mock.url);
-  await page.getByRole('button', { name: 'Next' }).waitFor();
+  await page.getByRole('button', { name: 'Open the wall' }).waitFor();
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Larger' }).click();
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Choose features and storage' }).click();
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Next' }).click();
   expect(await problems(page)).toEqual([]);

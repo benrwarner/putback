@@ -1,5 +1,8 @@
 import { useCallback, useState } from 'react';
 
+/** For layouts measured in pixels, so their rows and drawers grow with the text. Matches --zoom in base.css. */
+export const textScale = () => document.documentElement.dataset.text === 'large' ? 1.25 : 1;
+
 export interface Box { w: number; h: number }
 /** The size an element has been given, so its contents can be made to fit instead of scrolling. */
 export function useBox<E extends HTMLElement>() {
