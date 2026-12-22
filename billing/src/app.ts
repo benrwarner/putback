@@ -4,7 +4,7 @@ import { changeEmail, deleteAccount, expireCheckouts } from './manage';
 import { startCheckout } from './checkout';
 import { authorize, metadata, register, returnTo, token as oauthToken } from './oauth';
 import { canSignIn, closed, isPlan, PLANS, type Env, type Plan } from './config';
-import { accountBody, confirmBody, confirmChangeBody, deleteBody, emailBody, page, plansBody, signInBody, tokenBody } from './pages';
+import { accountBody, confirmBody, confirmChangeBody, deleteBody, deletedBody, emailBody, page, plansBody, signInBody, tokenBody } from './pages';
 import { store } from './store';
 import { idOf, syncSubscription } from './sync';
 import { webhook } from './webhook';
@@ -145,13 +145,14 @@ export async function handle(req: Request, env: Env, stripe?: Stripe): Promise<R
       return page('Email changed', `<p>Sign in with the new address from now on.</p>${back}`);
     }
     if (!env.CLOUD) return page('Not available', `<p>Accounts can't be deleted here yet.</p>${back}`, 503);
+    let refunded: string | null;
     try {
-      await deleteAccount(env, api, account);
+      refunded = await deleteAccount(env, api, account);
     } catch (e) {
       console.error('account deletion failed', e instanceof Error ? e.message : e);
       return page('Not finished', '<p>Something went wrong before everything was deleted. <a href="/signin">Sign in</a> and delete the account again.</p>', 502);
     }
-    return page('Account deleted', '<p>Your subscription is cancelled and your putback cloud data is gone.</p>', 200, { 'set-cookie': noCookie() });
+    return page('Account deleted', deletedBody(refunded), 200, { 'set-cookie': noCookie() });
   }
 
   if (url.pathname === '/oauth/authorize' && (req.method === 'GET' || req.method === 'POST') && canSignIn(env)) return authorize(env, req, account);

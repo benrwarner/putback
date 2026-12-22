@@ -5,11 +5,46 @@ import type { Env } from './config';
 import { ENDED, store } from './store';
 import { idOf } from './sync';
 
+/** A first payment is refunded in full when the account is deleted this soon after it, as the refund terms say. */
+export const REFUND_DAYS = 14;
+
+const money = (amount: number, currency: string) => {
+  const f = new Intl.NumberFormat('en-US', { style: 'currency', currency });
+  return f.format(amount / 10 ** f.resolvedOptions().maximumFractionDigits!);
+};
+
+/** Refunds the first payment the account ever made, if it is recent. Returns what was refunded, to tell the person. */
+async function refundFirstPayment(stripe: Stripe, account: string, customers: Iterable<string>, now: number): Promise<string | null> {
+  let first: { id: string; paid: number } | null = null;
+  for (const customer of customers) {
+    for await (const i of stripe.invoices.list({ customer, status: 'paid', limit: 100 })) {
+      const paid = i.status_transitions.paid_at;
+      if (i.amount_paid > 0 && paid && i.parent?.subscription_details?.metadata?.account === account && (!first || paid < first.paid)) first = { id: i.id!, paid };
+    }
+  }
+  if (!first || now - first.paid * 1000 > REFUND_DAYS * 24 * 3600_000) return null;
+
+  let amount = 0, currency = '';
+  for await (const { payment } of stripe.invoicePayments.list({ invoice: first.id, status: 'paid' })) {
+    const intent = idOf(payment.payment_intent), charge = idOf(payment.charge);
+    if (!intent && !charge) continue;
+    try {
+      const refund = await stripe.refunds.create(intent ? { payment_intent: intent } : { charge: charge! });
+      amount += refund.amount;
+      currency = refund.currency;
+    } catch (e) {
+      // Already given back, by support or by the seller of record, or being disputed: nothing more is owed here
+      if (!['charge_already_refunded', 'charge_disputed'].includes((e as { code?: string }).code ?? '')) throw e;
+    }
+  }
+  return amount ? money(amount, currency) : null;
+}
+
 /**
  * Stops everything Stripe could still charge for. Reads Stripe as well as our rows, in case a webhook is late.
  * Invoices and the customer record stay in Stripe as the record of what was paid.
  */
-async function endBilling(env: Env, stripe: Stripe, account: Account) {
+async function endBilling(env: Env, stripe: Stripe, account: Account, now: number) {
   const db = store(env.DB);
   const ids = new Set((await db.subscriptions(account.id)).filter((s) => !ENDED.includes(s.status)).map((s) => s.id));
   for (const paid of await expireCheckouts(env, stripe, account.id)) ids.add(paid);
@@ -18,10 +53,13 @@ async function endBilling(env: Env, stripe: Stripe, account: Account) {
       if (s.metadata.account === account.id) ids.add(s.id);
     }
   }
+  const customers = new Set(account.customer_id ? [account.customer_id] : []);
   for (const id of ids) {
     const sub = await stripe.subscriptions.retrieve(id);
+    customers.add(idOf(sub.customer)!);
     if (!ENDED.includes(sub.status)) await stripe.subscriptions.cancel(id);
   }
+  return refundFirstPayment(stripe, account.id, customers, now);
 }
 
 /** Closes unpaid checkout pages, and returns the subscriptions of any that were paid after all. */
@@ -43,8 +81,8 @@ export async function expireCheckouts(env: Env, stripe: Stripe, account: string)
  * and the account row last: whatever fails, the person can sign in again and repeat it.
  */
 export async function deleteAccount(env: Env, stripe: Stripe | null, account: Account, now = Date.now()) {
-  if (stripe) await endBilling(env, stripe, account);
-  else if (account.customer_id) throw new Error('cannot delete a billed account without a Stripe key');
+  const refunded = stripe ? await endBilling(env, stripe, account, now) : null;
+  if (!stripe && account.customer_id) throw new Error('cannot delete a billed account without a Stripe key');
 
   const run = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values);
   const access = ['sessions', 'tokens', 'oauth_codes'].map((t) => run(`DELETE FROM ${t} WHERE account_id = ?`, account.id));
@@ -58,6 +96,7 @@ export async function deleteAccount(env: Env, stripe: Stripe | null, account: Ac
     run('DELETE FROM login_links WHERE account_id = ? OR email = ?', account.id, account.email),
     run('DELETE FROM accounts WHERE id = ?', account.id),
   ]);
+  return refunded;
 }
 
 /** False when another account already has the address. Signs out every other browser. */
