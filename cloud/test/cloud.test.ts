@@ -47,6 +47,13 @@ describe('who gets in', () => {
     expect((await call(token(), 'GET', '/api/v1/parts')).status).toBe(401);
     expect((await call(token(), 'POST', '/mcp', {})).status).toBe(401);
   });
+  it('tells an app where to sign in', async () => {
+    const r = await worker.fetch('/mcp', { method: 'POST' });
+    const pointer = /resource_metadata="([^"]+)"/.exec(r.headers.get('www-authenticate') ?? '')![1]!;
+    const about = (await (await worker.fetch(new URL(pointer).pathname)).json()) as Json;
+    expect(about['resource']).toBe(pointer.replace('/.well-known/oauth-protected-resource/mcp', '/mcp'));
+    expect(about['authorization_servers']).toEqual(['https://putback-billing.neb-938.workers.dev']);
+  });
   it('ignores an account named by the caller', async () => {
     await call(ann, 'POST', '/api/v1/parts', { name: 'Ann only', quantity: 1 });
     const r = await call(bob, 'GET', '/api/v1/parts', undefined, { 'x-pb-account': 'ann', 'x-pb-entitled': '1' });

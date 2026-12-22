@@ -9,8 +9,8 @@ export const LIMITS = { email: 3, ip: 10, day: 200 };
 export const MAX_TOKENS = 20;
 
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const secret = () => b64(crypto.getRandomValues(new Uint8Array(32)));
-const hash = async (s: string) => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+export const secret = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+export const hash = async (s: string) => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
 export interface Account { id: string; email: string; customer_id: string | null }
 export interface Token { id: string; name: string; created_at: number; last_used_at: number | null }
@@ -77,7 +77,7 @@ export const tokens = async (db: D1Database, account: string) =>
 /** Returns the new token, which can't be read again, or null when the account has too many. */
 export async function createToken(db: D1Database, account: string, name: string, now = Date.now()): Promise<string | null> {
   const token = `pbk_${secret()}`;
-  const { meta } = await db.prepare('INSERT INTO tokens (id, account_id, name, hash, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM tokens WHERE account_id = ?2) < ?6')
+  const { meta } = await db.prepare('INSERT INTO tokens (id, account_id, name, hash, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM tokens WHERE account_id = ?2 AND client_id IS NULL) < ?6')
     .bind(crypto.randomUUID(), account, name, await hash(token), now, MAX_TOKENS).run();
   return meta.changes ? token : null;
 }
@@ -88,7 +88,7 @@ export const revokeToken = (db: D1Database, account: string, id: string) => db.p
 export async function authenticate(db: D1Database, req: Request, now = Date.now()) {
   const token = /^Bearer (pbk_[\w-]{43})$/i.exec(req.headers.get('authorization') ?? '')?.[1];
   if (!token) return null;
-  const row = await db.prepare('UPDATE tokens SET last_used_at = ? WHERE hash = ? RETURNING account_id').bind(now, await hash(token)).first<{ account_id: string }>();
+  const row = await db.prepare('UPDATE tokens SET last_used_at = ?1 WHERE hash = ?2 AND (expires_at IS NULL OR expires_at > ?1) RETURNING account_id').bind(now, await hash(token)).first<{ account_id: string }>();
   if (!row) return null;
   const paid = await db.prepare(`SELECT 1 FROM subscriptions WHERE account_id = ? AND status IN (${ENTITLED.map(() => '?').join(',')})`).bind(row.account_id, ...ENTITLED).first();
   return { account: row.account_id, entitled: !!paid };

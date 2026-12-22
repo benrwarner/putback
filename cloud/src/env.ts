@@ -3,6 +3,8 @@ export interface Env {
   FILES: R2Bucket;
   INVENTORY: DurableObjectNamespace;
   LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Where people sign in: the billing Worker, which also hands out tokens to apps. */
+  AUTH_URL?: string;
   /** Photos and 3D files each account may keep. */
   FILE_LIMIT_MB?: string;
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import Stripe from 'stripe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -55,13 +56,13 @@ const mail = {
 
 beforeAll(async () => {
   proxy = await getPlatformProxy<Env>({ persist: false });
-  for (const file of ['0001_billing.sql', '0002_accounts.sql'])
+  for (const file of ['0001_billing.sql', '0002_accounts.sql', '0003_oauth.sql'])
     for (const sql of readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';'))
       if (sql.trim()) await proxy.env.DB.prepare(sql).run();
 });
 afterAll(() => proxy.dispose());
 beforeEach(async () => {
-  for (const t of ['events', 'subscriptions', 'checkouts', 'login_links', 'sessions', 'tokens', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
+  for (const t of ['events', 'subscriptions', 'checkouts', 'login_links', 'sessions', 'tokens', 'oauth_codes', 'oauth_clients', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
   env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRICE_CLOUD: 'price_cloud', EMAIL: mail.binding, EMAIL_FROM: 'sign-in@billing.test' };
   mail.sent.length = 0;
   mail.fail = false;
@@ -313,5 +314,63 @@ describe('access tokens', () => {
     const cookie = await signIn();
     for (let i = 0; i < 20; i++) await makeToken(cookie);
     expect((await post('/tokens', { name: 'one more' }, cookie)).status).toBe(409);
+  });
+});
+
+describe('apps that sign in with OAuth', () => {
+  const callback = 'https://claude.ai/api/mcp/auth_callback';
+  const verifier = 'v'.repeat(43);
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const form = (path: string, body: Record<string, string>) => call(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
+  const register = async (redirect = callback) => ((await (await call('/oauth/register', { method: 'POST', body: JSON.stringify({ client_name: 'Claude', redirect_uris: [redirect] }) })).json()) as { client_id: string }).client_id;
+  const ask = (client_id: string, redirect = callback) => ({ response_type: 'code', client_id, redirect_uri: redirect, state: 's1', code_challenge: challenge, code_challenge_method: 'S256' });
+  const me = async (t: string) => (await call('/api/me', { headers: { authorization: `Bearer ${t}` } })).status;
+  const codeFrom = async (client: string, cookie: string, redirect = callback) =>
+    new URL((await post('/oauth/authorize', { ...ask(client, redirect), allow: 'yes' }, cookie)).headers.get('location')!).searchParams.get('code')!;
+  const exchange = (client_id: string, code: string, more: Record<string, string> = {}) => form('/oauth/token', { grant_type: 'authorization_code', client_id, code, redirect_uri: callback, code_verifier: verifier, ...more });
+
+  it('connects after the person signs in and allows it, and the token can be renewed once', async () => {
+    const client = await register();
+    const path = `/oauth/authorize?${new URLSearchParams(ask(client))}`;
+    const first = await call(path);
+    expect(first.headers.get('location')).toBe(`${ORIGIN}/signin`);
+    await post('/signin', { email: 'oauth@example.com' });
+    const link = linkIn(mail.sent.at(-1)!).searchParams.get('token')!;
+    const signedIn = await post('/signin/verify', { token: link }, cookieOf(first));
+    expect(signedIn.headers.get('location')).toBe(ORIGIN + path);
+    const cookie = cookieOf(signedIn);
+
+    const consent = await (await call(path, { headers: { cookie } })).text();
+    expect(consent).toContain('claude.ai');
+    const code = await codeFrom(client, cookie);
+    const t = (await (await exchange(client, code)).json()) as { access_token: string; refresh_token: string; expires_in: number };
+    expect(t.expires_in).toBe(3600);
+    expect(await me(t.access_token)).toBe(200);
+    expect((await exchange(client, code)).status).toBe(400);
+
+    const renew = () => form('/oauth/token', { grant_type: 'refresh_token', client_id: client, refresh_token: t.refresh_token });
+    const next = (await (await renew()).json()) as { access_token: string };
+    expect([await me(next.access_token), await me(t.access_token)]).toEqual([200, 401]);
+    expect(await (await renew()).json()).toMatchObject({ error: 'invalid_grant' });
+
+    await env.DB.prepare('UPDATE tokens SET expires_at = 1').run();
+    expect(await me(next.access_token)).toBe(401);
+  });
+
+  it('refuses a wrong verifier, another return address, another site and a refusal', async () => {
+    const client = await register(), cookie = await signIn();
+    expect((await exchange(client, await codeFrom(client, cookie), { code_verifier: 'w'.repeat(43) })).status).toBe(400);
+    const elsewhere = await call(`/oauth/authorize?${new URLSearchParams(ask(client, 'https://evil.test/cb'))}`, { headers: { cookie } });
+    expect([elsewhere.status, elsewhere.headers.get('location')]).toEqual([400, null]);
+    expect((await post('/oauth/authorize', { ...ask(client), allow: 'yes' }, cookie, 'https://evil.test')).status).toBe(403);
+    const no = await post('/oauth/authorize', { ...ask(client), allow: 'no' }, cookie);
+    expect(no.headers.get('location')).toContain('error=access_denied');
+    expect((await call('/oauth/register', { method: 'POST', body: JSON.stringify({ redirect_uris: ['http://evil.test/cb'] }) })).status).toBe(400);
+  });
+
+  it('lets a program on this machine use any port', async () => {
+    const client = await register('http://localhost/callback'), cookie = await signIn();
+    const r = await call(`/oauth/authorize?${new URLSearchParams(ask(client, 'http://localhost:4123/callback'))}`, { headers: { cookie } });
+    expect(await r.text()).toContain('program on this computer');
   });
 });

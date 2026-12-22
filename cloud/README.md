@@ -20,6 +20,8 @@ Every request needs `Authorization: Bearer <token>` with a token from the accoun
 
 A self-hosted putback connects under Setup, Storage, with the address and a token.
 
+In claude.ai, add a custom connector with `https://<worker address>/mcp`. You are sent to the account page to sign in and allow it.
+
 To connect Claude Code:
 
 ```sh
@@ -29,7 +31,6 @@ claude mcp add --transport http putback https://<worker address>/mcp --header "A
 ## Not here yet
 
 - Import and sample data for a putback connected to the cloud.
-- OAuth sign-in, which claude.ai connectors need.
 - An uptime check and alerts.
 
 ## Work on it
