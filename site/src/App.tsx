@@ -1,6 +1,7 @@
 import { Agent } from './Agent';
 import { Demo } from './Demo';
 import { Hero } from './Hero';
+import { Nav } from './Nav';
 import { useSmoothScroll } from './smooth';
 import { Ways } from './Ways';
 
@@ -9,7 +10,7 @@ const REPO = 'https://github.com/benrwarner/putback';
 export function App() {
   useSmoothScroll();
   return <>
-    <header className="top"><a className="mark" href="#top">putback</a><nav><a href="#agent">Agent</a><a href="#demo">Demo</a><a href="#self-host">Self-host</a><a href="#cloud">Cloud</a><a className="docs" href="https://docs.putback.space/">Docs</a><a className="btn btn-ghost" href={REPO}>GitHub</a></nav></header>
+    <Nav />
     <main id="top">
       <Hero />
       <Agent />

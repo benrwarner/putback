@@ -13,7 +13,7 @@ export function Ways() {
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <section className="ways">
+    <section className="ways" id="pricing">
       <Rise><h2>Your shelf or ours.</h2></Rise>
       <div className="halves">
         <article id="self-host" className="half is-own">
