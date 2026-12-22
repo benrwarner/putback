@@ -83,11 +83,12 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
       if (e.type === 'movement') show(e.movement, e.part);
       else if (e.type === 'part.created' || e.type === 'part.updated') upsert(e.part);
       else if (e.type === 'part.deleted') { setParts((all) => all.filter((p) => p.id !== e.partId)); totalsSoon(); }
-      else if (e.type === 'reset') void reload();
+      // Also sent when the link to putback cloud drops or comes back
+      else if (e.type === 'reset') { void reload(); void reloadApp(); }
       else totalsSoon();
     });
     return () => es.close();
-  }, [app.features.live, reload, show, upsert, totalsSoon]);
+  }, [app.features.live, reload, reloadApp, show, upsert, totalsSoon]);
 
   const run = useCallback(async (part: PartView, text: string | ((now: PartView) => string), fn: () => Promise<{ part: PartView; movement: Movement }>, undo: (() => Promise<{ part: PartView; movement: Movement }>) | null) => {
     try {

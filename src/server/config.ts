@@ -11,6 +11,8 @@ export interface AppConfig {
   storage: Placement; files: Placement;
   catalogs: Record<string, { enabled: boolean; options: Options }>;
   connections: ConnectionConfig[];
+  /** Set when the inventory lives in putback cloud. */
+  cloud?: { url: string; token: string };
 }
 /** What is on disk: the config plus the hashed token. Values that come from env are never written here. */
 export interface StoredConfig extends AppConfig { tokenHash?: string }
@@ -21,6 +23,7 @@ export interface EnvConfig {
   preset: PresetId; features: Partial<Features>;
   storage?: { adapter?: string; options: Options }; files?: { adapter?: string; options: Options };
   databaseUrl?: string;
+  cloud?: { url: string; token: string };
   catalogs: Record<string, { enabled?: boolean; options: Options }>;
   /** config path -> the variable that fixes it */
   locked: Map<string, string>;
@@ -62,6 +65,10 @@ export function readEnv(env: Env, log: Logger): EnvConfig {
   const token = get('PUTBACK_TOKEN'); if (token) lock('token', 'PUTBACK_TOKEN');
   const name = get('PUTBACK_NAME')?.slice(0, 60); if (name) lock('name', 'PUTBACK_NAME');
 
+  const cloudUrl = get('PUTBACK_CLOUD_URL'), cloudToken = get('PUTBACK_CLOUD_TOKEN');
+  if (!cloudUrl !== !cloudToken) throw new AppError('invalid', 'Set PUTBACK_CLOUD_URL and PUTBACK_CLOUD_TOKEN together.');
+  if (cloudUrl) lock('cloud', 'PUTBACK_CLOUD_URL');
+
   const wanted = get('PUTBACK_PRESET') ?? 'balanced';
   if (!Object.hasOwn(PRESETS, wanted)) log.warn(`PUTBACK_PRESET "${wanted}" is not light, balanced or full. Using balanced.`);
   const preset = (Object.hasOwn(PRESETS, wanted) ? wanted : 'balanced') as PresetId;
@@ -95,7 +102,7 @@ export function readEnv(env: Env, log: Logger): EnvConfig {
     catalogs[id.toLowerCase()] = { ...(enabled !== undefined && { enabled: truthy(String(enabled)) }), options };
   }
   const files = place('PUTBACK_FILES', 'files');
-  return { dataDir: resolve(get('PUTBACK_DATA_DIR') ?? './data'), port, host: get('PUTBACK_HOST') ?? '0.0.0.0', publicUrl, ...(token && { token }), ...(name && { name }), preset, features, ...(storage && { storage }), ...(files && { files }), ...(databaseUrl && { databaseUrl }), catalogs, locked };
+  return { dataDir: resolve(get('PUTBACK_DATA_DIR') ?? './data'), port, host: get('PUTBACK_HOST') ?? '0.0.0.0', publicUrl, ...(token && { token }), ...(name && { name }), preset, features, ...(storage && { storage }), ...(files && { files }), ...(databaseUrl && { databaseUrl }), ...(cloudUrl && { cloud: { url: cloudUrl, token: cloudToken! } }), catalogs, locked };
 }
 
 export function adapterForUrl(url: string): string {
@@ -147,7 +154,7 @@ export function overlay(c: StoredConfig, e: EnvConfig): AppConfig {
   const catalogs = { ...c.catalogs };
   // A key given in the environment means it is wanted, unless it was switched off in settings
   for (const [id, v] of Object.entries(e.catalogs)) catalogs[id] = { enabled: v.enabled ?? catalogs[id]?.enabled ?? true, options: { ...catalogs[id]?.options, ...v.options } };
-  return { setupDone: c.setupDone, name: e.name ?? c.name, features: { ...c.features, ...e.features }, storage: place(c.storage, e.storage), files: place(c.files, e.files), catalogs, connections: c.connections };
+  return { setupDone: c.setupDone, name: e.name ?? c.name, features: { ...c.features, ...e.features }, storage: place(c.storage, e.storage), files: place(c.files, e.files), catalogs, connections: c.connections, ...((e.cloud ?? c.cloud) && { cloud: e.cloud ?? c.cloud }) };
 }
 
 /* ---------- options and secrets ---------- */

@@ -22,6 +22,8 @@ export class InventoryService {
   useStore(store: Store) { this.store = store; this.emit({ type: 'reset' }); }
   getStore() { return this.store; }
   on(fn: (e: AppEvent) => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+  /** For changes made somewhere else, such as in putback cloud, and copied into the store. */
+  announce(e: AppEvent) { this.emit(e); }
   private emit(e: AppEvent) { for (const l of this.listeners) { try { l(e); } catch { /* listeners own their errors */ } } }
 
   /* ---- views ---- */

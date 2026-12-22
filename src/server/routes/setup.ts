@@ -8,7 +8,7 @@ import type { AppEnv } from '../app.js';
 import { SET, maskOptions, redact, resolveOptions, unmaskOptions } from '../config.js';
 import { message } from '../log.js';
 import type { Kind, Runtime } from '../runtime.js';
-import { moveFiles, moveStorage, readJson, setupPatch, setupTest, tidy } from '../schemas.js';
+import { cloudConnect, moveFiles, moveStorage, readJson, setupPatch, setupTest, tidy } from '../schemas.js';
 import { startSession } from '../session.js';
 import { withTimeout } from '../util.js';
 import { ROOT } from '../web.js';
@@ -28,6 +28,7 @@ async function describe(rt: Runtime) {
   return {
     config: {
       setupDone: c.setupDone, name: c.name, features: f, token: rt.auth.required ? SET : null,
+      cloud: c.cloud ? { url: c.cloud.url, online: rt.cloud?.online ?? false } : null,
       storage: { adapter: c.storage.adapter, options: mask(stores, c.storage.adapter, c.storage.options) },
       files: { adapter: c.files.adapter, options: mask(files, c.files.adapter, c.files.options) },
       catalogs: Object.fromEntries(Object.entries(c.catalogs).map(([id, x]) => [id, { enabled: x.enabled, options: mask(catalogs, id, x.options) }])),
@@ -48,6 +49,11 @@ export function setupRoutes(api: Hono<AppEnv>, rt: Runtime) {
     if (p.token && rt.auth.required) startSession(c, rt);
     return c.json(await describe(rt));
   });
+  api.post('/setup/cloud', async (c) => {
+    await rt.connectCloud(await readJson(c.req.raw, cloudConnect));
+    return c.json(await describe(rt));
+  });
+  api.delete('/setup/cloud', async (c) => { await rt.disconnectCloud(); return c.json(await describe(rt)); });
   api.post('/setup/storage', async (c) => {
     const copied = await rt.switchStorage(tidy(await readJson(c.req.raw, moveStorage)));
     return c.json({ copied, ...(await describe(rt)) });
