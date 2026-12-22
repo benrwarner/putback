@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie } from 'hono/cookie';
+import { homeHost } from './hosts.js';
 import type { Who } from '../core/service.js';
 import { AppError } from '../core/types.js';
 import { dataRoutes } from './routes/data.js';
@@ -18,11 +19,7 @@ const STATUS = { invalid: 400, unauthorized: 401, feature_off: 403, not_found: 4
 const NETWORK = /^(ECONN|ENOTFOUND|EAI_AGAIN|EHOST|ENET|ETIMEDOUT|EPIPE|PROTOCOL_CONNECTION_LOST|UND_ERR)/;
 const fail = (c: Context, status: number, code: string, msg: string, details?: unknown) => c.json({ error: { code, message: msg, ...(details !== undefined && { details }) } }, status as 400);
 
-/** Names nobody else can register: IP addresses, single words, home-network suffixes and Tailscale. */
-export function homeHost(host: string) {
-  const name = host.replace(/:\d+$/, '').toLowerCase();
-  return /^\[.*\]$/.test(name) || /^\d+(\.\d+){3}$/.test(name) || !name.includes('.') || /\.(local|lan|home|internal|localhost|localdomain|test|home\.arpa|ts\.net|svc|cluster\.local)$/.test(name);
-}
+export { homeHost };
 
 export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -93,13 +90,14 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
     if (!rt.config.features.mcp) return fail(c, 404, 'not_found', 'Agent access is switched off.');
     if (!(await byToken(c, bearer(c)))) throw new AppError('unauthorized', 'This putback needs its access token. Set it as a bearer token in your agent.');
     mcp ??= rt.load('mcp').then((m) => m.mcpHandler({ service: rt.service, features: () => rt.config.features, lookup: () => rt.lookup, addFromCatalog: (p, extra, who) => rt.addFromCatalog(p, extra, who, { withModel: true }), publicUrl: () => rt.publicUrl(), appName: () => rt.config.name }));
+    if (rt.cloud) return rt.cloud.forward(c.req.raw);
     return (await mcp)(c.req.raw, c.req.header('x-putback-actor'));
   });
 
   const api = new Hono<AppEnv>();
   api.get('/app', async (c) => {
     const ok = await authed(c).catch(() => false);
-    return c.json({ name: rt.config.name, version: VERSION, setupDone: rt.config.setupDone, authRequired: rt.auth.required, authed: ok, features: rt.config.features, publicUrl: rt.publicUrl() || new URL(c.req.url).origin });
+    return c.json({ name: rt.config.name, version: VERSION, setupDone: rt.config.setupDone, authRequired: rt.auth.required, authed: ok, features: rt.config.features, ...(rt.cloud && { cloud: { online: rt.cloud.online } }), publicUrl: rt.publicUrl() || new URL(c.req.url).origin });
   });
   api.post('/login', async (c) => {
     if (!(await byToken(c, (await readJson(c.req.raw, login)).token))) throw new AppError('unauthorized', 'That token is not right.');
@@ -113,6 +111,15 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
     c.set('who', { actor: actor || 'You' });
     c.header('Cache-Control', 'no-store');
     await next();
+  });
+  // In cloud mode everything is read from the copy here, and every change to the inventory is made in the cloud
+  api.use('*', async (c, next) => {
+    if (!rt.cloud || c.req.method === 'GET' || c.req.method === 'HEAD') return next();
+    const path = c.req.path.slice('/api/v1'.length);
+    if (/^\/(setup(\/cloud|\/test)?|library(\/install)?|import\/preview)$/.test(path)) return next();
+    if (path === '/import' || path === '/sample') throw new AppError('conflict', 'This is not available in putback cloud yet.');
+    if (path.startsWith('/setup/')) throw new AppError('conflict', 'Disconnect from putback cloud before moving what is stored here.');
+    return rt.cloud.forward(c.req.raw);
   });
   api.get('/events', () => { rt.feature('live'); return rt.events.open(); });
   inventoryRoutes(api, rt); fileRoutes(api, rt); lookupRoutes(api, rt); setupRoutes(api, rt); dataRoutes(api, rt);

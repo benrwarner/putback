@@ -18,6 +18,8 @@ The hosted version of putback's storage and agent access. Self-hosting does not 
 
 Every request needs `Authorization: Bearer <token>` with a token from the account page.
 
+A self-hosted putback connects under Setup, Storage, with the address and a token.
+
 To connect Claude Code:
 
 ```sh
@@ -26,7 +28,7 @@ claude mcp add --transport http putback https://<worker address>/mcp --header "A
 
 ## Not here yet
 
-- A way for the self-hosted app to use the cloud as its storage.
+- Import and sample data for a putback connected to the cloud.
 - OAuth sign-in, which claude.ai connectors need.
 - An uptime check and alerts.
 

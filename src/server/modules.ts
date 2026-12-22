@@ -30,6 +30,7 @@ export interface Modules {
   importers: { IMPORTERS: ImporterDef[]; toCsv(parts: PartView[]): string; parseCsv(text: string): ImportRow[] };
   metrics: { renderMetrics(s: Summary, parts: PartView[]): string };
   mcp: { mcpHandler(d: McpDeps): (req: Request, actorHint?: string) => Promise<Response> };
+  cloud: typeof import('./cloud.js');
 }
 export type ModuleName = keyof Modules;
 export type Loaders = { [K in ModuleName]: () => Promise<Modules[K]> };

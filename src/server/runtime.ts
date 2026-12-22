@@ -7,6 +7,7 @@ import { FEATURE_IDS, type FeatureId, type Features } from '../core/features.js'
 import { InventoryService } from '../core/service.js';
 import { AppError } from '../core/types.js';
 import { Auth, hashToken } from './auth.js';
+import type { CloudLink } from './cloud.js';
 import { SET, loadStored, optionsForUrl, overlay, readEnv, redact, resolveOptions, saveStored, unmaskOptions, type AppConfig, type Env, type EnvConfig, type Placement, type StoredConfig } from './config.js';
 import { SwitchableStore } from './db.js';
 import { EventHub } from './events.js';
@@ -21,6 +22,7 @@ const LOADERS: Loaders = {
   catalog: () => import('../catalog/index.js'),
   library: () => import('../catalog/library.js'),
   models: () => import('../models/index.js'),
+  cloud: () => import('./cloud.js'),
   integrations: () => import('../integrations/index.js'),
   importers: async () => {
     const [csv, homebox, inventree] = await Promise.all([import('../integrations/csv.js'), import('../integrations/homebox.js'), import('../integrations/inventree.js')]);
@@ -59,6 +61,8 @@ export class Runtime extends PartMedia {
   auth!: Auth;
   lookup: Lookup | null = null;
   connections: ConnectionManager | null = null;
+  /** Set while the inventory lives in putback cloud. */
+  cloud: CloudLink | null = null;
 
   private stored!: StoredConfig;
   private loaders: Loaders;
@@ -140,6 +144,7 @@ export class Runtime extends PartMedia {
     this.events.closeAll();
     const quietly = async (what: string, p: Promise<unknown> | undefined) => { try { await (p && withTimeout(p, 5000, what)); } catch (e) { this.log.warn(`While stopping: ${message(e)}`); } };
     await quietly('Connected apps', this.connections?.stop());
+    await quietly('putback cloud', this.cloud?.stop());
     await quietly('A background task', Promise.allSettled([...this.background]));
     await quietly('The database', this.db.close());
     await quietly('The file store', this.blobs?.then((b) => b.close?.()));
@@ -181,6 +186,12 @@ export class Runtime extends PartMedia {
   private async connect(): Promise<void> {
     const mine = ++this.attempt;
     try {
+      if (this.config.cloud) {
+        const { url, token } = this.config.cloud, { link, view } = await this.openCloud(url, token);
+        if (this.stopped || mine !== this.attempt) { await link.stop(); await view.close(); return; }
+        this.useCloud(link, view);
+        return;
+      }
       const def = await this.def('store', this.config.storage.adapter);
       const s = await this.openStore(def.id, await this.storeOptions(this.config.storage, def), { init: true, resolved: true });
       if (this.stopped || mine !== this.attempt) { await s.close(); return; }
@@ -197,6 +208,59 @@ export class Runtime extends PartMedia {
       this.retry.unref();
     }
   }
+  /* ---------- putback cloud ---------- */
+  private async openCloud(url: string, token: string) {
+    const [{ CloudLink, cloudAddress, lookOnly }, { homeHost }] = await Promise.all([this.load('cloud'), import('./hosts.js')]);
+    const address = cloudAddress(url, homeHost);
+    // Its own database and folder: the inventory kept here before stays as it was
+    const mirror = await this.openStore('sqlite', { path: 'cloud-copy.db' });
+    const files = await this.openFiles('disk', { path: 'cloud-files' });
+    const link = new CloudLink({ url: address, token, mirror, files, log: this.log, announce: (e) => this.service.announce(e) });
+    return { link, view: lookOnly(mirror) };
+  }
+  private useCloud(link: CloudLink, view: Store) {
+    this.cloud = link;
+    this.db.set(view);
+    this.storeStatus = { state: 'ok', detail: 'putback cloud, with a copy here' };
+    this.service.useStore(this.db);
+    link.start();
+    this.log.info(`Inventory is in putback cloud at ${link.url}`);
+  }
+  /** Connects only once the whole inventory has come down, so a wrong address or token changes nothing. */
+  connectCloud(o: { url: string; token: string }): Promise<void> {
+    return this.changes.exclusive(async () => {
+      this.lockCheck('cloud', true);
+      const { link, view } = await this.openCloud(o.url, o.token.trim());
+      try { await link.sync(); } catch (e) { await link.stop(); await view.close(); throw e; }
+      await this.leaveCloud();
+      const next = { ...this.stored, cloud: { url: link.url, token: o.token.trim() } };
+      saveStored(this.env.dataDir, next);
+      this.attempt++; clearTimeout(this.retry);
+      const old = this.db.get();
+      this.stored = next; this.applyStored();
+      this.useCloud(link, view);
+      if (old) this.inBackground('Closing the old store', this.db.retire(old));
+    });
+  }
+  disconnectCloud(): Promise<void> {
+    return this.changes.exclusive(async () => {
+      this.lockCheck('cloud', true);
+      const { cloud: _c, ...next } = this.stored;
+      saveStored(this.env.dataDir, next);
+      this.stored = next; this.applyStored();
+      await this.leaveCloud();
+      const old = this.db.get();
+      this.db.set(null); this.storeStatus = { state: 'connecting' };
+      if (old) this.inBackground('Closing the cloud copy', this.db.retire(old));
+      await this.connect();
+    });
+  }
+  private async leaveCloud() {
+    const link = this.cloud;
+    this.cloud = null;
+    await link?.stop();
+  }
+
   async storageStatus(): Promise<Status> {
     if (!this.db.get()) return this.storeStatus;
     try { await withTimeout(this.db.ping(), 3000, 'The database'); return this.storeStatus; } catch (e) { return { state: 'error', detail: redact(message(e), undefined, this.config.storage.options) }; }
@@ -219,6 +283,7 @@ export class Runtime extends PartMedia {
   }
   /** Opened on first use; a failure is not remembered, so the next request tries again. */
   files(): Promise<BlobStore> {
+    if (this.cloud) return Promise.resolve(this.cloud.files);
     if (!this.blobs) {
       const p = this.openFiles(this.config.files.adapter, this.config.files.options);
       this.blobs = p; this.blobStatus = { state: 'connecting' };
