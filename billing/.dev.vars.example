@@ -1,0 +1,8 @@
+# Copy to .dev.vars (ignored by git). Use sandbox or test keys here.
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+# Any address locally: wrangler prints the email instead of sending it
+EMAIL_FROM=sign-in@example.com
+PRICE_CLOUD=
+PORTAL_CONFIG_ID=
+PORTAL_LOGIN_URL=
