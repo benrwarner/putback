@@ -18,7 +18,7 @@ Use keys from a [Stripe sandbox](https://docs.stripe.com/sandboxes). Never commi
 ```
 cd billing && npm ci
 cp .dev.vars.example .dev.vars          # add STRIPE_SECRET_KEY and SESSION_SECRET
-STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup -- --storage 300 --mcp 500   # prices in cents
+STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup -- --storage 500 --mcp 500   # prices in cents
 # copy the printed values into .dev.vars
 npm run db:local && npm run dev
 stripe listen --forward-to localhost:8787/webhook   # put its whsec_ value in .dev.vars
@@ -34,7 +34,7 @@ npx wrangler d1 migrations apply putback-billing --remote
 npx wrangler deploy
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put SESSION_SECRET                        # openssl rand -hex 32
-STRIPE_SECRET_KEY=... npm run stripe:setup -- --storage 300 --mcp 500 --webhook https://<worker address>/webhook
+STRIPE_SECRET_KEY=... npm run stripe:setup -- --storage 500 --mcp 500 --webhook https://<worker address>/webhook
 npx wrangler secret put STRIPE_WEBHOOK_SECRET                 # printed by the line above
 ```
 

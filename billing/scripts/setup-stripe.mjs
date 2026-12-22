@@ -1,5 +1,5 @@
 // Creates the two products, their monthly prices and the billing portal settings in your Stripe account.
-//   STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup -- --storage 300 --mcp 500 [--webhook https://host/webhook] [--live]
+//   STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup -- --storage 500 --mcp 500 [--webhook https://host/webhook] [--live]
 import Stripe from 'stripe';
 import { parseArgs } from 'node:util';
 
@@ -8,7 +8,7 @@ const key = process.env.STRIPE_SECRET_KEY;
 const stop = (m) => { console.error(m); process.exit(1); };
 if (!key) stop('Set STRIPE_SECRET_KEY.');
 if (/^(sk|rk)_live_/.test(key) && !a.live) stop('That is a live key. Add --live if you mean it.');
-const cents = (v, n) => (/^\d+$/.test(v ?? '') && Number(v) > 0 ? Number(v) : stop(`Give --${n} as a price in cents, such as 300.`));
+const cents = (v, n) => (/^\d+$/.test(v ?? '') && Number(v) > 0 ? Number(v) : stop(`Give --${n} as a price in cents, such as 500.`));
 const amounts = { storage: cents(a.storage, 'storage'), mcp: cents(a.mcp, 'mcp') };
 
 const stripe = new Stripe(key);
