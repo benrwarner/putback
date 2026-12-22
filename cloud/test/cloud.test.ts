@@ -52,8 +52,9 @@ describe('who gets in', () => {
     const r = await worker.fetch('/mcp', { method: 'POST' });
     const pointer = /resource_metadata="([^"]+)"/.exec(r.headers.get('www-authenticate') ?? '')![1]!;
     const about = (await (await worker.fetch(new URL(pointer).pathname)).json()) as Json;
-    expect(about['resource']).toBe(pointer.replace('/.well-known/oauth-protected-resource/mcp', '/mcp'));
-    expect(about['authorization_servers']).toEqual(['https://putback-billing.neb-938.workers.dev']);
+    // The local runtime may name the host differently on each request, so only the path is compared
+    expect(new URL(about['resource'] as string).pathname).toBe('/mcp');
+    expect(about['authorization_servers']).toEqual(['https://cloud.putback.space']);
   });
   it('ignores an account named by the caller', async () => {
     await call(ann, 'POST', '/api/v1/parts', { name: 'Ann only', quantity: 1 });

@@ -23,6 +23,9 @@
   "env": {
     "test": {
       "name": "putback-cloud-test",
+      // Where people sign in and use the dashboard. workers.dev stays on for agents already connected there.
+      "routes": [{ "pattern": "cloud.putback.space", "custom_domain": true }],
+      "workers_dev": true,
       "services": [{ "binding": "BILLING", "service": "putback-billing" }],
       "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
       // The sandbox accounts database, so signing in there gives a token that works here. billing/ owns its tables:
@@ -30,7 +33,7 @@
       "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "../billing/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
       "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
-      "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" }
+      "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://cloud.putback.space", "APP_URL": "https://cloud.putback.space" }
     }
   }
 }
