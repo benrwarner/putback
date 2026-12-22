@@ -123,6 +123,7 @@ a { color: inherit; text-underline-offset: .18em; }
 .talk { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .talk p { align-self: start; max-width: 88%; padding: 7px 13px; border-radius: 8px; background: var(--cabinet); line-height: 1.35; }
 .talk .you { align-self: end; background: var(--ink); color: var(--front); }
+.talk .voice svg { display: inline-block; vertical-align: -.15em; margin-right: 8px; color: var(--tape); }
 .held strong { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 1.2rem; }
 .held strong span { padding: 3px 10px; background: var(--use); color: var(--front); border-radius: 3px; font-size: .85rem; }
 .held li { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1.5px solid var(--line); }
