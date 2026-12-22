@@ -1,5 +1,5 @@
 import type { Account, Token } from './auth';
-import { PLANS, type Plan } from './config';
+import { PLANS, REFUND_DAYS, type Plan } from './config';
 import { ENDED, ENTITLED, type Subscription } from './store';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -49,9 +49,13 @@ export const emailBody = (email: string) =>
 
 export const deleteBody = (email: string) =>
   `<p>This deletes the account for <b>${esc(email)}</b>:</p>
-<ul><li>Your subscription is cancelled now, without a refund for the time left.</li><li>Your cloud inventory, photos, 3D files and backups are erased.</li><li>Your access tokens and connected apps stop working.</li></ul>
+<ul><li>Your subscription is cancelled now. If your first payment was less than ${REFUND_DAYS} days ago, it is refunded in full. Otherwise there is no refund for the time left.</li><li>Your cloud inventory, photos, 3D files and backups are erased.</li><li>Your access tokens and connected apps stop working.</li></ul>
 <p>It can't be undone, so <b>download your data first</b> if you want to keep it. Stripe keeps its records of past payments, and our database provider’s recovery history can hold a copy for up to 30 days.</p>
 <form method="post" action="/account/delete"><button>Email me a link to delete it</button></form><p><a href="/account">Keep my account</a></p>`;
+
+export const deletedBody = (refunded: string | null) =>
+  `<p>Your subscription is cancelled and your putback cloud data is gone.</p>` +
+  (refunded ? `<p>Your first payment of ${esc(refunded)} was refunded to the way you paid. It can take a few days to show.</p>` : '');
 
 export const confirmChangeBody = (purpose: 'email' | 'delete', email: string, token: string) =>
   (purpose === 'delete'
