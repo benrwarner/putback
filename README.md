@@ -4,6 +4,8 @@
 
 **Every part you own on one screen, and an MCP server so your AI agent can take a part, put it back and tell you where it is.**
 
+[**Try the demo**](https://putback.ben-warner.dev/demo/) in your browser, with sample parts and nothing to install. [Website](https://putback.ben-warner.dev)
+
 [![Tests](https://github.com/benrwarner/putback/actions/workflows/image.yml/badge.svg)](https://github.com/benrwarner/putback/actions/workflows/image.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-1D6FA5)](LICENSE)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-one%20container-10262F)
