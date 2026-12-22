@@ -2,8 +2,9 @@
 import { createServer, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { boot, fakes } from './helpers.js';
+import { PNG, boot, fakes } from './helpers.js';
 
 const TOKEN = 'pbk_test-token';
 const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 300 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 10)); expect(await ok()).toBe(true); };
@@ -20,6 +21,9 @@ async function fakeCloud() {
     seen.push(`${req.method} ${req.url}`);
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
+    // The hosted side takes files by name, which a self-hosted putback does not
+    const file = /^\/api\/v1\/files\/(.+)$/.exec(req.url!);
+    if (file && req.method === 'PUT') { await there.rt.withFiles((b) => b.put(file[1]!, new Uint8Array(Buffer.concat(chunks)), String(req.headers['content-type']))); res.writeHead(204).end(); return; }
     const headers = Object.fromEntries(Object.entries(req.headers).filter(([k, v]) => typeof v === 'string' && !['host', 'authorization', 'connection', 'content-length'].includes(k))) as Record<string, string>;
     const r = await there.app.request(req.url!, { method: req.method!, headers: { ...headers, host: 'localhost' }, ...(chunks.length && { body: Buffer.concat(chunks) }) });
     res.writeHead(r.status, Object.fromEntries(r.headers)).end(Buffer.from(await r.arrayBuffer()));
@@ -104,5 +108,62 @@ describe('cloud mode', () => {
     expect(res.status).toBe(200);
     expect(cloud.seen).toContain('POST /mcp');
     expect((await home.call('GET', '/parts')).json.parts[0].available).toBe(4);
+  });
+});
+
+describe('moving between home and cloud', () => {
+  const picture = async (at: Awaited<ReturnType<typeof boot>>, name: string) => {
+    const id = (await at.call('GET', '/parts')).json.parts.find((p: any) => p.name === name).id;
+    expect((await at.raw('PUT', `/api/v1/parts/${id}/image`, new Uint8Array(PNG), { 'content-type': 'image/png' })).status).toBe(200);
+    return id as string;
+  };
+  const photo = async (at: Awaited<ReturnType<typeof boot>>, id: string) => {
+    const key = (await at.call('GET', `/parts/${id}`)).json.imageKey;
+    return new Uint8Array(await (await at.raw('GET', `/api/v1/files/${key}`)).arrayBuffer());
+  };
+
+  it('moves this inventory up with its photos, keeping a backup of what it replaces', async () => {
+    const { cloud, home } = await both();
+    const id = await picture(home, 'Home only');
+    const look = await home.call('POST', '/setup/cloud/preview', { url: cloud.url, token: TOKEN });
+    expect(look.json).toMatchObject({ here: { parts: 1, files: 1 }, there: { parts: 1, files: 0 } });
+    const r = await home.call('POST', '/setup/cloud/move', { url: cloud.url, token: TOKEN });
+    expect(r.json.moved).toMatchObject({ parts: 1, files: 1, missing: 0 });
+    expect(r.json.config.cloud.url).toBe(cloud.url);
+    expect(existsSync(r.json.moved.backup)).toBe(true);
+    expect(await names(cloud.there.call)).toEqual(['Home only']);
+    expect(await photo(cloud.there, id)).toEqual(new Uint8Array(PNG));
+  });
+
+  it('brings the cloud inventory home and disconnects, leaving the cloud as it was', async () => {
+    const { cloud, home } = await both();
+    const id = await picture(cloud.there, 'Cloud part');
+    await home.call('POST', '/setup/cloud', { url: cloud.url, token: TOKEN });
+    const r = await home.call('POST', '/setup/cloud/home', {});
+    expect(r.json.moved).toMatchObject({ parts: 1, files: 1 });
+    expect(r.json.config.cloud).toBeNull();
+    expect(await names(home.call)).toEqual(['Cloud part']);
+    expect(await photo(home, id)).toEqual(new Uint8Array(PNG));
+    expect(await names(cloud.there.call)).toEqual(['Cloud part']);
+    expect(existsSync(r.json.moved.backup)).toBe(true);
+  });
+
+  it('restores a zip backup into the cloud while connected to it', async () => {
+    const { cloud, home } = await both();
+    const id = await picture(home, 'Home only');
+    const zip = new Uint8Array(await (await home.raw('GET', '/api/v1/export.zip')).arrayBuffer());
+    await home.call('POST', '/setup/cloud', { url: cloud.url, token: TOKEN });
+    const r = await home.raw('POST', '/api/v1/restore', zip, { 'content-type': 'application/zip' });
+    expect(await r.json()).toMatchObject({ parts: 1, files: 1 });
+    expect(await names(cloud.there.call)).toEqual(['Home only']);
+    expect(await photo(cloud.there, id)).toEqual(new Uint8Array(PNG));
+    expect(await names(home.call)).toEqual(['Home only']);
+  });
+
+  it('changes nothing when the token is wrong', async () => {
+    const { cloud, home } = await both();
+    expect((await home.call('POST', '/setup/cloud/move', { url: cloud.url, token: 'pbk_wrong-token' })).status).toBe(503);
+    expect(home.rt.config.cloud).toBeUndefined();
+    expect(await names(cloud.there.call)).toEqual(['Cloud part']);
   });
 });

@@ -8,7 +8,8 @@ import type { AppEnv } from '../app.js';
 import { SET, maskOptions, redact, resolveOptions, unmaskOptions } from '../config.js';
 import { message } from '../log.js';
 import type { Kind, Runtime } from '../runtime.js';
-import { cloudConnect, moveFiles, moveStorage, readJson, setupPatch, setupTest, tidy } from '../schemas.js';
+import { cloudConnect, cloudPreview, moveFiles, moveStorage, readJson, setupPatch, setupTest, tidy } from '../schemas.js';
+import { bringHome, moveToCloud, preview } from '../transfer.js';
 import { startSession } from '../session.js';
 import { withTimeout } from '../util.js';
 import { ROOT } from '../web.js';
@@ -54,6 +55,18 @@ export function setupRoutes(api: Hono<AppEnv>, rt: Runtime) {
     return c.json(await describe(rt));
   });
   api.delete('/setup/cloud', async (c) => { await rt.disconnectCloud(); return c.json(await describe(rt)); });
+  api.post('/setup/cloud/preview', async (c) => {
+    const { url, token } = await readJson(c.req.raw, cloudPreview);
+    return c.json(await preview(rt, url && token ? { url, token } : null));
+  });
+  api.post('/setup/cloud/move', async (c) => {
+    const moved = await moveToCloud(rt, await readJson(c.req.raw, cloudConnect));
+    return c.json({ moved, ...(await describe(rt)) });
+  });
+  api.post('/setup/cloud/home', async (c) => {
+    const moved = await bringHome(rt);
+    return c.json({ moved, ...(await describe(rt)) });
+  });
   api.post('/setup/storage', async (c) => {
     const copied = await rt.switchStorage(tidy(await readJson(c.req.raw, moveStorage)));
     return c.json({ copied, ...(await describe(rt)) });
