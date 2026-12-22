@@ -7,7 +7,7 @@ import { api, ApiError, message, type MoveCounts, type Moved, type Adapter, type
 import { useData } from '../lib/data';
 import { num, plural } from '../lib/labels';
 import { go } from '../lib/route';
-import { getTheme, setTheme, type Theme } from '../lib/theme';
+import { getTextSize, getTheme, setTextSize, setTheme, type TextSize, type Theme } from '../lib/theme';
 import { FeatureList, PresetPicker, Total } from './Features';
 
 const RUNS = { local: 'On this machine', 'self-hosted': 'Your own server', cloud: 'Cloud' } as const;
@@ -24,11 +24,11 @@ function useSetup() {
 }
 type Ctl = { info: SetupInfo; locked(path: string): boolean; save(p: SetupPatch): Promise<void>; load(): Promise<void> };
 
-/* ---------- first run: two steps, sensible answers already filled in ---------- */
+/* ---------- first run: one screen with sensible answers filled in, two more for those who want to choose ---------- */
 export function FirstRun() {
   const { info, error, load, save } = useSetup();
   const { toast } = useData();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<'quick' | 'features' | 'data'>('quick');
   const [name, setName] = useState<string | null>(null);
   const [f, setF] = useState<Features | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,11 +46,14 @@ export function FirstRun() {
   };
   return (
     <div className="first">
-      <header><h1>{step === 0 ? 'Set up your wall' : 'Where your data lives'}</h1></header>
+      <header><h1>{{ quick: 'Set up your wall', features: 'How much should it do?', data: 'Where your data lives' }[step]}</h1></header>
       <div className="first-body">
-        {step === 0 ? <>
-          <Text label="Name" value={name ?? info.config.name} onChange={setName} disabled={locked('name')} maxLength={60} help={locked('name') ? 'Set by the server’s environment.' : undefined} />
-          <h2>How much should it do?</h2>
+        {step === 'quick' ? <>
+          <p className="lede">Every part you own gets a drawer on this wall, so you can see what you have and where it is.</p>
+          <Text label="Name your wall" value={name ?? info.config.name} onChange={setName} disabled={locked('name')} maxLength={60} help={locked('name') ? 'Set by the server’s environment.' : undefined} />
+          <div><span className="as-label">Text size</span><TextSizePicker /></div>
+          <p className="lede">That is all it needs. You can change anything later from Setup.</p>
+        </> : step === 'features' ? <>
           <PresetPicker info={info} f={features} onChange={setF} locked={locked} />
           <details><summary>Choose each feature</summary><FeatureList info={info} f={features} onChange={setF} locked={locked} /></details>
         </> : <>
@@ -60,9 +63,15 @@ export function FirstRun() {
         </>}
       </div>
       <footer>
-        <Total f={features} costs={info.costs} />
-        {step === 0 ? <button type="button" className="btn btn-main btn-big" onClick={() => setStep(1)}>Next</button>
-          : <><button type="button" className="btn btn-big" onClick={() => setStep(0)}>Back</button><Busy on={busy} className="btn btn-main btn-big" disabled={(!!store && !store.ready) || (!!files && !files.ready)} onClick={finish}>Open the wall</Busy></>}
+        {step === 'quick' ? <>
+          <button type="button" className="btn btn-quiet btn-big push" disabled={busy} onClick={() => setStep('features')}>Choose features and storage</button>
+          <Busy on={busy} className="btn btn-main btn-big" onClick={finish}>Open the wall</Busy>
+        </> : <>
+          <Total f={features} costs={info.costs} />
+          <button type="button" className="btn btn-big" onClick={() => setStep(step === 'data' ? 'features' : 'quick')}>Back</button>
+          {step === 'features' ? <button type="button" className="btn btn-main btn-big" onClick={() => setStep('data')}>Next</button>
+            : <Busy on={busy} className="btn btn-main btn-big" disabled={(!!store && !store.ready) || (!!files && !files.ready)} onClick={finish}>Open the wall</Busy>}
+        </>}
       </footer>
     </div>
   );
@@ -143,6 +152,11 @@ function useTry() {
   return { busy, run };
 }
 
+function TextSizePicker() {
+  const [size, pick] = useState<TextSize>(getTextSize);
+  return <Choice<TextSize> label="Text size" value={size} options={[{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Larger' }]} onChange={(s) => { setTextSize(s); pick(s); }} />;
+}
+
 function General({ info, locked, save }: Ctl) {
   const { app, reloadApp } = useData();
   const { busy, run } = useTry();
@@ -161,6 +175,11 @@ function General({ info, locked, save }: Ctl) {
     <section className="set">
       <h2>Theme</h2>
       <Choice<Theme> label="Theme" value={theme} options={[{ value: 'system', label: 'Same as device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} onChange={(t) => { setTheme(t); pickTheme(t); }} />
+    </section>
+    <section className="set">
+      <h2>Text size</h2>
+      <p>Larger letters and buttons on this screen only, so the wall and your phone can differ.</p>
+      <TextSizePicker />
     </section>
     <section className="set">
       <h2>Access token</h2>

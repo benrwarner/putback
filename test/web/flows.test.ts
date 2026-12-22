@@ -183,12 +183,29 @@ describe('the panel for people without a mouse', () => {
 });
 
 describe('setup', () => {
-  it('finishes the first run in two clicks', run({ parts: 0, setupDone: false }, async (p, m) => {
+  it('finishes the first run in one click', run({ parts: 0, setupDone: false }, async (p, m) => {
     await p.goto(m.url);
+    await p.getByRole('button', { name: 'Open the wall' }).click();
+    await p.getByText('Your wall is empty').waitFor();
+    expect(m.config.setupDone).toBe(true);
+  }));
+  it('still lets someone choose features and storage on the first run', run({ parts: 0, setupDone: false }, async (p, m) => {
+    await p.goto(m.url);
+    await p.getByRole('button', { name: 'Choose features and storage' }).click();
+    await p.getByRole('button', { name: /^Light/ }).click();
     await p.getByRole('button', { name: 'Next' }).click();
     await p.getByRole('button', { name: 'Open the wall' }).click();
     await p.getByText('Your wall is empty').waitFor();
     expect(m.config.setupDone).toBe(true);
+  }));
+  it('keeps larger text after a reload', run({ parts: 3 }, async (p, m) => {
+    await p.goto(`${m.url}/setup`);
+    const size = () => p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const before = await size();
+    await p.getByRole('button', { name: 'Larger' }).click();
+    await p.reload();
+    await p.getByRole('button', { name: 'Larger' }).waitFor();
+    expect(await size()).toBeGreaterThan(before * 1.15);
   }));
   it('shows costs, and the total follows the switches and what they need', run({ parts: 0 }, async (p, m) => {
     await p.goto(`${m.url}/setup/features`);

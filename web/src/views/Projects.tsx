@@ -6,7 +6,7 @@ import { Pic } from '../components/Pic';
 import { Sheet } from '../components/Sheet';
 import { api, message } from '../lib/api';
 import { useData, useLoad } from '../lib/data';
-import { fitRows, useBox } from '../lib/fit';
+import { fitRows, useBox, textScale } from '../lib/fit';
 import { place, plural, PROJECT_STATUS, short } from '../lib/labels';
 import { go, openPart } from '../lib/route';
 import { filterParts } from '../lib/search';
@@ -113,7 +113,7 @@ export function Project({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const count = p?.parts.length ?? 0;
-  const { per, rowH } = fitRows(box?.h ?? 0, small ? 124 : 76, small ? 132 : 96, count);
+  const { per, rowH } = fitRows(box?.h ?? 0, (small ? 124 : 76) * textScale(), (small ? 132 : 96) * textScale(), count);
   const pages = Math.ceil(count / per), at = Math.min(page, Math.max(0, pages - 1));
   const swipe = useSwipe(at, pages, setPage);
   if (error) return <Empty title="Can’t show this project" actions={<Link className="btn btn-main" to="/projects">All projects</Link>}>{error}</Empty>;
