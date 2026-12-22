@@ -144,7 +144,7 @@ describe('backup, import and sample', () => {
     const { rows } = (await call('POST', '/import/preview', { adapter: 'csv', text: csv.text })).json;
     expect(rows[0]).toMatchObject({ name: '10k resistor', quantity: 50, shelf: '2', bucket: '14' });
     const r = await call('POST', '/import', { rows: [...rows, { name: 'Bad link', quantity: 1, datasheetUrl: 'ftp://x' }] });
-    expect(r.json).toMatchObject({ created: 1, skipped: [{ name: 'Bad link' }] });
+    expect(r.json).toMatchObject({ created: 0, restocked: 1, skipped: [{ name: 'Bad link' }] });
     expect((await call('POST', '/import', { rows: [] })).status).toBe(400);
     expect((await call('POST', '/import/preview', { adapter: 'nope' })).status).toBe(400);
   });
@@ -158,5 +158,58 @@ describe('backup, import and sample', () => {
     for (let i = 0; i < 100 && !parts[0]?.imageKey; i++) { await new Promise((r) => setTimeout(r, 20)); parts = (await call('GET', '/parts?sort=name')).json.parts; }
     expect(parts.map((p) => !!p.imageKey)).toEqual([true, false]);
     web.close();
+  });
+});
+
+describe('shipments', () => {
+  it('adds to the drawer that has the part, makes the rest new, and can take it all back', async () => {
+    const { call, part } = await boot();
+    const have = await part({ name: 'NE555 timer', partNumber: 'NE555DR', quantity: 5 });
+    const r = await call('POST', '/shipments', { lines: [{ name: 'NE555DR', partNumber: 'ne555dr', quantity: 10 }, { name: 'Widget', quantity: 2, shelf: '4' }, { name: 'widget', quantity: 3 }] });
+    expect(r.status).toBe(201);
+    expect(r.json.received).toMatchObject([{ partId: have.id, quantity: 10, created: false }, { name: 'Widget', quantity: 5, created: true }]);
+    expect((await call('GET', `/parts/${have.id}`)).json.quantity).toBe(15);
+    expect((await call('GET', '/parts')).json.parts).toHaveLength(2);
+    const u = await call('POST', '/shipments/undo', { received: r.json.received });
+    expect(u.json).toEqual({ undone: 2, kept: [] });
+    expect((await call('GET', '/parts')).json.parts).toMatchObject([{ id: have.id, quantity: 5 }]);
+    // a second undo finds nothing left to take back
+    expect((await call('POST', '/shipments/undo', { received: r.json.received })).json.undone).toBe(0);
+    expect((await call('GET', `/parts/${have.id}`)).json.quantity).toBe(5);
+  });
+
+  it('leaves a part alone when its stock has changed since the shipment', async () => {
+    const { call, part } = await boot();
+    const have = await part({ quantity: 5 });
+    const r = await call('POST', '/shipments', { lines: [{ name: have.name, quantity: 10 }] });
+    await call('POST', `/parts/${have.id}/use`, { quantity: 1 });
+    expect((await call('POST', '/shipments/undo', { received: r.json.received })).json).toMatchObject({ undone: 0, kept: [{ name: have.name }] });
+    expect((await call('GET', `/parts/${have.id}`)).json.quantity).toBe(15);
+  });
+
+  it('keeps a second drawer apart when the line names it, and lets an import skip or separate', async () => {
+    const { call, part } = await boot();
+    await part({ name: 'M3 screw', quantity: 100, shelf: '1', bucket: '1' });
+    const rows = [{ name: 'M3 screw', quantity: 50 }];
+    expect((await call('POST', '/import', { rows, existing: 'skip' })).json).toMatchObject({ created: 0, restocked: 0, skipped: [{ name: 'M3 screw' }] });
+    expect((await call('POST', '/import', { rows, existing: 'separate' })).json).toMatchObject({ created: 1, restocked: 0 });
+    expect((await call('POST', '/import', { rows: [{ name: 'M3 screw', quantity: 1, shelf: '7' }] })).json).toMatchObject({ created: 1 });
+    expect((await call('GET', '/parts')).json.parts.map((p: any) => p.quantity).sort((a: number, b: number) => a - b)).toEqual([1, 50, 100]);
+  });
+});
+
+describe('full backup', () => {
+  it('brings photos with it to another putback', async () => {
+    const a = await boot(), b = await boot();
+    const p = await a.part();
+    expect((await a.raw('PUT', `/api/v1/parts/${p.id}/image`, new Uint8Array(PNG), { 'content-type': 'image/png' })).status).toBe(200);
+    const zip = new Uint8Array(await (await a.raw('GET', '/api/v1/export.zip')).arrayBuffer());
+    const put = (body: Uint8Array) => b.raw('POST', '/api/v1/restore', body as Uint8Array<ArrayBuffer>, { 'content-type': 'application/zip' });
+    expect(await (await put(zip)).json()).toEqual({ parts: 1, projects: 0, files: 1, missing: 0 });
+    const key = (await b.call('GET', `/parts/${p.id}`)).json.imageKey;
+    expect(new Uint8Array(await (await b.raw('GET', `/api/v1/files/${key}`)).arrayBuffer())).toEqual(new Uint8Array(PNG));
+    expect((await put(new Uint8Array([1, 2, 3]))).status).toBe(400);
+    expect((await put(zip.slice(0, 40))).status).toBe(400);
+    expect((await b.call('GET', '/parts')).json.parts).toHaveLength(1);
   });
 });

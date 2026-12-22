@@ -1,4 +1,5 @@
 import type { CatalogPart, ConnectionDef, ImportRow, OptionField, Options } from '../../../src/core/adapters';
+import type { Existing, Receipt, Received, ShipmentLine } from '../../../src/core/shipments';
 import type { CostReport, FeatureId, FeatureInfo, Features, PresetId } from '../../../src/core/features';
 import type {
   Movement, PartDetail, PartInput, PartPatch, PartView, Project, ProjectDetail, ProjectInput, ProjectView, Snapshot, Summary,
@@ -102,8 +103,11 @@ export const api = {
   installLibrary: (source: string) => post<unknown>('/library/install', { source }),
   removeLibrary: () => call<unknown>('DELETE', '/library'),
   restore: (s: Snapshot) => post<unknown>('/restore', s),
+  restoreZip: (file: Blob) => call<{ missing: number }>('POST', '/restore', new Blob([file], { type: 'application/zip' })),
+  receive: (lines: ShipmentLine[]) => post<Receipt>('/shipments', { lines }),
+  undoReceive: (received: Received[]) => post<{ undone: number; kept: Receipt['skipped'] }>('/shipments/undo', { received }),
   importPreview: (b: { adapter: string; options?: Options; text?: string }) => post<{ rows: ImportRow[] }>('/import/preview', b),
-  importRows: (rows: ImportRow[]) => post<unknown>('/import', { rows }),
+  importRows: (rows: ImportRow[], existing?: Existing) => post<{ created: number; restocked: number; skipped: Receipt['skipped'] }>('/import', { rows, existing }),
   sample: () => post<unknown>('/sample'),
 };
 

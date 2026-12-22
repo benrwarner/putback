@@ -6,6 +6,7 @@ import {
   type Part, type PartDetail, type PartInput, type PartPatch, type PartQuery, type PartView, type Project,
   type ProjectDetail, type ProjectInput, type ProjectView, type Snapshot, type Summary,
 } from './types.js';
+import { matches, type Existing, type Receipt, type Received, type ShipmentLine } from './shipments.js';
 
 export interface Who { actor: string }
 export interface MoveArgs { quantity?: number; projectId?: string | null; note?: string }
@@ -156,7 +157,7 @@ export class InventoryService {
     return { id: randomUUID(), at: now(), kind, partId: part.id, partName: part.name, projectId: project?.id ?? null, projectName: project?.name ?? null, quantity, actor: text(who.actor, 60) || 'You', note: text(note, 500) };
   }
 
-  async createPart(input: PartInput, who: Who): Promise<PartView> {
+  private newPart(input: PartInput): Part {
     const quantity = this.whole(input.quantity ?? 0, 'Quantity', 0);
     const c = this.clean({ ...input, name: input.name ?? '' });
     const at = now();
@@ -164,12 +165,87 @@ export class InventoryService {
       id: randomUUID(), name: '', category: 'other', partNumber: '', manufacturer: '', description: '', package: '', specs: [], notes: '', datasheetUrl: '',
       lowAt: 0, shelf: '', bucket: '', icon: null, imageKey: null, model: null, catalog: null, ...c, quantity, createdAt: at, updatedAt: at,
     };
+    return part;
+  }
+
+  async createPart(input: PartInput, who: Who): Promise<PartView> {
+    const part = this.newPart(input), { quantity } = part;
     const m = quantity > 0 ? this.movement('added', part, who, quantity, null) : null;
     await this.store.tx(async (t) => { await t.putPart(part); if (m) await t.addMovement(m); });
     const v = this.view(part, []);
     this.emit({ type: 'part.created', part: v });
     if (m) this.emit({ type: 'movement', movement: m, part: v });
     return v;
+  }
+
+  /**
+   * Parts that arrived together, saved all at once. A part that is already here gets more stock instead of a
+   * second drawer. A line that can't be saved is reported and the rest go ahead.
+   */
+  async receive(lines: ShipmentLine[], who: Who, existing: Existing = 'restock'): Promise<Receipt> {
+    const skipped: Receipt['skipped'] = [], events: AppEvent[] = [], stock: [PartView, PartView][] = [];
+    const received = new Map<string, Received>();
+    await this.store.tx(async (t) => {
+      const parts = await t.listParts(), allocs = await t.listAllocations();
+      // Only drawers that were here before count as "already here" when a person asked to skip or separate them
+      const before = new Set(parts.map((p) => p.id));
+      for (const { partId, ...input } of lines) {
+        let n: number, fresh: Part;
+        try { fresh = this.newPart(input); n = fresh.quantity; }
+        catch (e) { if (!(e instanceof AppError)) throw e; skipped.push({ name: String(input.name), reason: e.message }); continue; }
+        const found = matches(existing === 'separate' ? parts.filter((p) => !before.has(p.id)) : parts, { ...input, partId });
+        const old = found[0];
+        if (partId && !old) { skipped.push({ name: fresh.name, reason: 'That part is not in the inventory any more.' }); continue; }
+        if (old && (n === 0 || (existing === 'skip' && before.has(old.id)))) { skipped.push({ name: fresh.name, reason: 'You already have it.' }); continue; }
+        const part = old ? { ...old, quantity: old.quantity + n, updatedAt: fresh.updatedAt } : fresh;
+        if (old) this.whole(part.quantity, 'Quantity', 0);
+        const m = n > 0 ? this.movement('added', part, who, n, null) : null;
+        await t.putPart(part);
+        if (m) await t.addMovement(m);
+        if (old) parts[parts.indexOf(old)] = part; else parts.push(part);
+        const entry = received.get(part.id) ?? { partId: part.id, name: part.name, quantity: 0, created: !old, movementId: null };
+        received.set(part.id, { ...entry, quantity: entry.quantity + n, movementId: m?.id ?? entry.movementId });
+        const view = this.view(part, allocs);
+        if (!old) events.push({ type: 'part.created', part: view });
+        if (m) events.push({ type: 'movement', movement: m, part: view });
+        if (old) stock.push([this.view(old, allocs), view]);
+      }
+    });
+    for (const e of events) this.emit(e);
+    for (const [a, b] of stock) this.stockEvents(a, b);
+    return { received: [...received.values()], skipped };
+  }
+
+  /** Takes a shipment back out. A part whose stock has changed since is left alone. Returns files to delete. */
+  async undoReceive(received: Received[], who: Who): Promise<{ undone: number; kept: Receipt['skipped']; orphans: string[] }> {
+    const kept: Receipt['skipped'] = [], events: AppEvent[] = [], stock: [PartView, PartView][] = [], orphans: string[] = [];
+    let undone = 0;
+    await this.store.tx(async (t) => {
+      for (const r of received) {
+        const old = await t.getPart(r.partId, { lock: true });
+        if (!old) { kept.push({ name: r.name, reason: 'It has been deleted already.' }); continue; }
+        const [last] = await t.listMovements({ partId: r.partId, limit: 1 });
+        const allocs = await t.listAllocations({ partId: r.partId });
+        const out = allocs.reduce((n, a) => n + a.quantity, 0);
+        if ((last?.id ?? null) !== r.movementId || old.quantity - r.quantity < out) { kept.push({ name: old.name, reason: 'Its stock has changed since.' }); continue; }
+        if (r.created) {
+          await t.deletePart(old.id);
+          orphans.push(...[old.imageKey, old.model?.key].filter((k): k is string => !!k));
+          events.push({ type: 'part.deleted', partId: old.id, name: old.name });
+        } else {
+          const part = { ...old, quantity: old.quantity - r.quantity };
+          const m = this.movement('counted', part, who, part.quantity, null, 'Undid a shipment');
+          await t.putPart({ ...part, updatedAt: m.at });
+          await t.addMovement(m);
+          events.push({ type: 'movement', movement: m, part: this.view(part, allocs) });
+          stock.push([this.view(old, allocs), this.view(part, allocs)]);
+        }
+        undone++;
+      }
+    });
+    for (const e of events) this.emit(e);
+    for (const [a, b] of stock) this.stockEvents(a, b);
+    return { undone, kept, orphans };
   }
 
   async updatePart(id: string, patch: PartPatch, who: Who): Promise<PartView> {

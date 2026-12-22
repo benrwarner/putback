@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../app.js';
 import type { Runtime } from '../runtime.js';
-import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, tidy } from '../schemas.js';
+import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, shipment, shipmentUndo, tidy } from '../schemas.js';
 
 export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'removeFiles'>) {
   const s = rt.service;
@@ -22,6 +22,16 @@ export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' |
   const moves = { use: s.usePart, return: s.returnPart, restock: s.restock, consume: s.consume };
   for (const [name, fn] of Object.entries(moves)) api.post(`/parts/:id/${name}`, async (c) => c.json(await fn.call(s, c.req.param('id')!, tidy(await readJson(c.req.raw, move)), c.get('who'))));
   api.post('/parts/:id/count', async (c) => c.json(await s.count(c.req.param('id'), tidy(await readJson(c.req.raw, count)), c.get('who'))));
+
+  api.post('/shipments', async (c) => {
+    const b = await readJson(c.req.raw, shipment);
+    return c.json(await s.receive(b.lines.map((l) => tidy(l)), c.get('who'), b.existing), 201);
+  });
+  api.post('/shipments/undo', async (c) => {
+    const { orphans, ...r } = await s.undoReceive((await readJson(c.req.raw, shipmentUndo)).received, c.get('who'));
+    await rt.removeFiles(orphans);
+    return c.json(r);
+  });
 
   api.get('/projects', async (c) => c.json({ projects: await s.listProjects() }));
   api.post('/projects', async (c) => c.json(await s.createProject(tidy(await readJson(c.req.raw, projectInput))), 201));
