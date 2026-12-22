@@ -1,13 +1,14 @@
 /** The room as you see it: a photo or a plain drawing of each unit, with a box on every shelf. Asking for a part lights its box. */
 import { IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findSpot, spotWords } from '../../../src/core/map';
+import { cellName, column, findSpot, gridOf, spotWords } from '../../../src/core/map';
+import type { Grid } from '../../../src/core/map';
 import type { MapSpot, MapUnit, PartView } from '../../../src/core/types';
 import { Busy, Choice, Empty, Field, Stepper, Text } from '../components/Bits';
 import { Sheet } from '../components/Sheet';
 import { api, fileUrl, message } from '../lib/api';
 import { useData, useLoad } from '../lib/data';
-import { useBox } from '../lib/fit';
+import { textScale, useBox } from '../lib/fit';
 import { shrink } from '../lib/image';
 import { place, plural, shelfName } from '../lib/labels';
 import { go, href, openPart, setParams, useRoute } from '../lib/route';
@@ -69,6 +70,8 @@ export function ShopMap() {
     setBusy(false);
   };
 
+  const table = unit ? gridOf(unit.spots) : null;
+
   if (!units) return error ? <Empty title="The map can’t be opened">{error}</Empty> : null;
   if (!unit) return (
     <div className="map-view">
@@ -100,13 +103,13 @@ export function ShopMap() {
           <button type="button" className="icon-btn" aria-label="Stop showing this part" onClick={() => setParams({ show: null, unit: unit.id }, { replace: true })}><IconX aria-hidden /></button>
         </div>
       )}
-      <Stage unit={unit}>
+      <Stage unit={unit} table={table}>
         {unit.spots.map((s) => {
           const here = inSpot(parts, s), lit = found?.spot.id === s.id;
           return (
-            <button key={s.id} type="button" className={`spot ${lit ? 'is-lit' : ''}`} style={at(s)} aria-label={`${spotName(s)}, ${plural(here.length, 'part')}${lit ? `, ${shown!.name} is here` : ''}`}
+            <button key={s.id} type="button" className={`spot ${lit ? 'is-lit' : ''}`} style={at(s)} aria-label={`${table ? `${cellName(table, s.id)}, ` : ''}${spotName(s)}, ${plural(here.length, 'part')}${lit ? `, ${shown!.name} is here` : ''}`}
               onClick={() => go(href('/find', { shelf: s.shelf, bucket: s.bucket }))}>
-              <span className="spot-tag"><b data-clamp>{spotName(s)}</b><small data-clamp>{lit ? shown!.name : plural(here.length, 'part')}</small></span>
+              <span className="spot-tag">{table && <b className="spot-cell">{cellName(table, s.id)}</b>}<b className={table ? 'spot-long' : ''} data-clamp>{spotName(s)}</b><small data-clamp>{lit ? shown!.name : plural(here.length, 'part')}</small></span>
             </button>
           );
         })}
@@ -120,17 +123,21 @@ export function ShopMap() {
 const at = (s: MapSpot) => ({ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` });
 
 /** The unit's picture as large as it fits, with whatever is laid over it. */
-function Stage({ unit, children, ...p }: { unit: MapUnit; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+function Stage({ unit, table, children, ...p }: { unit: MapUnit; table: Grid | null; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   const [ref, box] = useBox<HTMLDivElement>();
   const [natural, setNatural] = useState<{ key: string; aspect: number } | null>(null);
   const aspect = unit.imageKey && natural?.key === unit.imageKey ? natural.aspect : unit.aspect;
   // 4 px of each side of the area belong to the border
-  const w = box ? Math.max(0, Math.floor(Math.min(box.w - 4, (box.h - 4) * aspect))) : 0;
+  // A table has its column letters above and its row numbers to the left
+  const edge = table ? Math.round(28 * textScale()) : 0;
+  const w = box ? Math.max(0, Math.floor(Math.min(box.w - 4 - edge, (box.h - 4 - edge) * aspect))) : 0;
   return (
     <div className="map-area" ref={ref}>
-      <div {...p} className={`map-stage ${unit.imageKey ? 'has-photo' : ''} ${p.className ?? ''}`} style={{ width: w, height: Math.floor(w / aspect) }}>
+      <div {...p} className={`map-stage ${unit.imageKey ? 'has-photo' : ''} ${p.className ?? ''}`} style={{ width: w, height: Math.floor(w / aspect), marginLeft: edge, marginTop: edge }}>
         {unit.imageKey && <img src={fileUrl(unit.imageKey)} alt={`Photo of ${unit.name}`} draggable={false} onLoad={(e) => setNatural({ key: unit.imageKey!, aspect: e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 1 })} />}
         {children}
+        {table?.cols.map((x, i) => <span key={`col${i}`} className="map-col" aria-hidden="true" style={{ left: `${x * 100}%`, height: edge }}>{column(i)}</span>)}
+        {table?.rows.map((y, i) => <span key={`row${i}`} className="map-row" aria-hidden="true" style={{ top: `${y * 100}%`, width: edge }}>{i + 1}</span>)}
       </div>
     </div>
   );
@@ -228,7 +235,7 @@ function Editor({ unit, onDone }: { unit: MapUnit; onDone(): Promise<void> }) {
         </div>
       </div>
       <p className="map-note">Tap a shelf to add a box, or drag to draw one. Drag a box to move it.</p>
-      <Stage unit={unit} className="is-editing" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
+      <Stage unit={unit} table={gridOf(boxes)} className="is-editing" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
         {boxes.map((b) => (
           <button key={b.id} type="button" data-spot={b.id} className={`spot ${b.id === picked ? 'is-picked' : ''}`} style={at(b)} aria-label={spotName(b)} aria-pressed={b.id === picked}
             onFocus={() => setPicked(b.id)} onKeyDown={(e) => key(e, b)}>

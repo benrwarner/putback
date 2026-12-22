@@ -13,6 +13,9 @@
 .map-area { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .map-stage { position: relative; background: var(--hole); border: 2px solid var(--edge); border-radius: var(--radius, 4px); box-sizing: content-box; }
 .map-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; user-select: none; -webkit-user-drag: none; }
+.map-col, .map-row { position: absolute; display: grid; place-items: center; font-weight: 700; line-height: 1; color: var(--quiet); pointer-events: none; }
+.map-col { bottom: 100%; transform: translateX(-50%); margin-bottom: 2px; }
+.map-row { right: 100%; transform: translateY(-50%); margin-right: 2px; }
 .map-stage.is-editing { touch-action: none; cursor: crosshair; }
 .spot { position: absolute; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; overflow: visible; border: 2px solid var(--edge); border-radius: var(--radius, 4px); background: var(--front); text-align: center; }
 .has-photo .spot { background: color-mix(in srgb, var(--front) 18%, transparent); border-color: #fff; box-shadow: 0 0 0 1.5px #10262f; }
@@ -20,6 +23,7 @@
 .spot-tag { display: grid; max-width: 100%; max-height: 100%; overflow: hidden; padding: 0 6px; line-height: 1.2; }
 .has-photo .spot-tag { background: var(--front); border-radius: 2px; }
 .spot-tag small { color: var(--quiet); }
+.spot-cell { display: none; }
 .spot.is-lit, .has-photo .spot.is-lit { border: 4px solid var(--on-tape); background: var(--tape); color: var(--on-tape); box-shadow: 0 0 0 4px var(--tape); z-index: 2; animation: lit 1s ease-in-out 3; }
 .spot.is-lit .spot-tag { background: var(--tape); }
 .spot.is-lit small { color: var(--on-tape); font-weight: 700; }
@@ -38,4 +42,7 @@
   .map-head h1, .map-head .choice, .map-head select, .map-head .map-name { flex: 1 1 100%; }
   .map-actions { margin-left: auto; }
   .spot-tag { font-size: .8rem; }
+  /* A table's small boxes have no room for a shelf name, so they say their cell */
+  .spot-cell { display: block; }
+  .spot-long { display: none; }
 }
