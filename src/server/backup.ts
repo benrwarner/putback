@@ -27,7 +27,8 @@ export async function zipOf(rt: Runtime, from: Source): Promise<Uint8Array<Array
   const s = from.snapshot;
   const views = s.parts.map((p) => {
     const inUse = s.allocations.filter((a) => a.partId === p.id).reduce((n, a) => n + a.quantity, 0);
-    return { ...p, inUse, available: p.quantity - inUse, status: 'ok' as const, projectIds: [] };
+    const reserved = (s.reservations ?? []).filter((r) => r.partId === p.id).reduce((n, r) => n + r.quantity, 0);
+    return { ...p, inUse, reserved, available: p.quantity - inUse - reserved, status: 'ok' as const, projectIds: [] };
   });
   const zip: Zippable = { 'inventory.json': strToU8(JSON.stringify(s)), 'parts.csv': strToU8(toCsv(views)) };
   let size = 0;
