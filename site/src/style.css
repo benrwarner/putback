@@ -18,7 +18,8 @@ section, article { scroll-margin-top: 0; }
 
 .top { position: absolute; z-index: 10; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 18px var(--pad); color: var(--sheet); }
 .mark { font-weight: 850; font-stretch: 125%; font-size: 1.35rem; letter-spacing: -.02em; text-decoration: none; }
-.top nav { display: flex; align-items: center; gap: 28px; font-weight: 650; font-size: 1rem; }
+.top nav { display: flex; align-items: center; gap: 28px; font-weight: 650; font-size: 1rem; white-space: nowrap; }
+@media (max-width: 767px) { .top nav { gap: 18px; } }
 .top nav a:not(.btn) { text-decoration: none; }
 .top nav a:not(.btn):hover { text-decoration: underline; }
 .top .btn { min-height: 40px; }
@@ -116,7 +117,7 @@ footer nav { display: grid; gap: 8px; }
   .half.is-cloud { border-left: 0; border-top: 3px solid var(--ink); }
 }
 @media (max-width: 599px) {
-  .top nav a:not(.btn) { display: none; }
+  .top nav a:not(.btn, .docs) { display: none; }
   .says button { width: 100%; }
   .demo { padding-inline: 12px; }
   .demo > :not(.frame) { padding-inline: 8px; }
