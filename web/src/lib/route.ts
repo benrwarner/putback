@@ -37,6 +37,8 @@ export function setParams(patch: Params, opts: { replace?: boolean } = {}) {
 }
 export const openPart = (id: string) => setParams({ part: id, add: null, text: null });
 export const openAdd = (text = '') => setParams({ add: '1', text, part: null });
+/** Takes the place of the Add part sheet, so closing goes back to where that was opened */
+export const openReceive = () => setParams({ receive: '1', add: null, text: null, part: null }, { replace: true });
 /** Close a sheet that lives in the query string. Goes back when we opened it, so the back button never reopens it. */
 export function closeSheet(...keys: string[]) {
   if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();

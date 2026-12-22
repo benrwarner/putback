@@ -1,5 +1,5 @@
 import { IconFolders, IconLayoutGrid, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
 import { Toasts } from './components/Toasts';
 import { api, message, onApiState, type AppInfo } from './lib/api';
@@ -11,6 +11,8 @@ import { PartPanel } from './views/PartPanel';
 import { Project, Projects } from './views/Projects';
 import { FirstRun, Setup } from './views/Setup';
 import { Wall } from './views/Wall';
+
+const Receive = lazy(async () => ({ default: (await import('./views/Receive')).Receive }));
 
 export function App() {
   const [app, setApp] = useState<AppInfo | null>(null);
@@ -92,6 +94,7 @@ function Shell({ loaded }: { loaded: boolean }) {
       <Toasts />
       {loaded && part && <PartPanel key={part} id={part} />}
       {loaded && !part && params.has('add') && <AddPart start={params.get('text') ?? ''} />}
+      {loaded && !part && params.has('receive') && <Suspense fallback={null}><Receive /></Suspense>}
     </div>
   );
 }

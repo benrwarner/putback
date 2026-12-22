@@ -87,9 +87,9 @@ it('sends newer clients back to initialize, refuses GET, accepts DELETE, and ans
 
 it('follows the feature switches between requests', async () => {
   const c = await http();
-  expect((await c.listTools()).tools).toHaveLength(18);
+  expect((await c.listTools()).tools).toHaveLength(19);
   env.features.lookup = false;
-  expect((await c.listTools()).tools).toHaveLength(16);
+  expect((await c.listTools()).tools).toHaveLength(17);
 });
 
 it('never hands out more than there is when agents work at the same time', async () => {
@@ -103,7 +103,7 @@ it('never hands out more than there is when agents work at the same time', async
 it('bridges stdio to HTTP, also across a restart', async () => {
   const { c, t, stderr } = await bridge(`http://127.0.0.1:${PORT}`);
   await c.connect(t);
-  expect((await c.listTools()).tools).toHaveLength(18);
+  expect((await c.listTools()).tools).toHaveLength(19);
   expect((await call(c, 'use_part', { part: 'SG90' })).data.movement.actor).toBe('Claude');
   await stop();
   await expect(call(c, 'find_parts')).rejects.toThrow(/Could not reach putback .*ECONNREFUSED/);

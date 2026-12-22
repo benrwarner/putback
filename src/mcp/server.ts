@@ -11,6 +11,7 @@ import { toPartDetail, toProjectDetail } from './shapes.js';
 import { catalogTools } from './tools-catalog.js';
 import { partTools } from './tools-parts.js';
 import { projectTools } from './tools-projects.js';
+import { shipmentTools } from './tools-shipment.js';
 import { stockTools } from './tools-stock.js';
 
 /** The part of the catalog's Lookup class used here. */
@@ -48,6 +49,7 @@ Which tool
 - Putting parts back in the drawer: return_part.
 - Gone for good, "used up", "broke", "lost", "threw out": consume_part.
 - Bought or received more of something already here: restock_part. Something new: add_part.
+- Several things at once (a delivery, a packing slip, a photo of bags): receive_shipment, which shows the plan before changing anything.
 - "There are actually 12 in the drawer": count_part.
 - "Where is", "do I have", "how many": find_parts.
 
@@ -56,7 +58,7 @@ Rules
 - If a tool says several things match, ask the person. Do not pick one yourself.
 - If there are not enough, say so. Do not take a smaller number unless they agree.
 - After a change, tell the person the result, including the shelf and bucket when they need to go there.
-- Each call to use_part, return_part, restock_part or consume_part moves stock again. If a call timed out, check recent_activity before repeating it.
+- Each call to use_part, return_part, restock_part, consume_part or a confirmed receive_shipment moves stock again. If a call timed out, check recent_activity before repeating it.
 - Parts and projects can only be deleted in the putback web page.`;
 
 /** `actor` is how the HTTP handler passes on a name; otherwise it comes from the client's own introduction. */
@@ -90,6 +92,7 @@ export function createMcpServer(deps: McpDeps, actor?: () => string): McpServer 
   };
   partTools(t);
   stockTools(t);
+  shipmentTools(t);
   projectTools(t);
   if (deps.features().lookup && deps.lookup?.()) catalogTools(t);
   resources(t);

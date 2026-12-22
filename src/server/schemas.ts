@@ -56,7 +56,11 @@ const importRow = z.object({
   name: z.string().trim().min(1), category: category.optional(), partNumber: z.string().optional(), manufacturer: z.string().optional(), description: z.string().optional(), package: z.string().optional(),
   specs: z.array(spec).optional(), notes: z.string().optional(), quantity: whole, lowAt: whole.optional(), shelf: z.string().optional(), bucket: z.string().optional(), datasheetUrl: z.string().optional(), imageUrl: z.string().max(2000).optional(), externalId: z.string().optional(),
 });
-export const importRows = z.object({ rows: z.array(importRow).min(1).max(20_000) });
+const existing = z.enum(['restock', 'skip', 'separate']).optional();
+export const importRows = z.object({ rows: z.array(importRow).min(1).max(20_000), existing });
+const shipmentLine = z.object({ ...partFields, name: z.string().trim().min(1), quantity: whole, partId: id.optional() });
+export const shipment = z.object({ lines: z.array(shipmentLine).min(1).max(500), existing });
+export const shipmentUndo = z.object({ received: z.array(z.object({ partId: id, name: z.string().max(200), quantity: whole, created: z.boolean(), movementId: id.nullable() })).min(1).max(500) });
 export const importPreview = z.object({ adapter: adapterId.default('csv'), options: options.optional(), text: z.string().optional() });
 
 /* A backup is written straight into the store, so it is checked field by field. */
