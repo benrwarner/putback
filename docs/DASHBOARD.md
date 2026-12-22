@@ -53,5 +53,5 @@ In rough order of how much they would be missed.
 2. **Low-stock email.** Connected apps (ntfy, Discord) are a self-hosted feature, so the cloud only shows To buy.
 3. **Undo from Lately**, not only right after making a change.
 4. **Sample parts** for trying the cloud before putting anything real in.
-5. **Shop map and drawer labels.** Researched, not built.
+5. **Drawer labels.** Researched, not built. The shop map is built: see the Map screen.
 6. **A second person on one account.**

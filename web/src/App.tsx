@@ -1,4 +1,4 @@
-import { IconArrowsMaximize, IconFolders, IconHome, IconLayoutGrid, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
+import { IconArrowsMaximize, IconFolders, IconHome, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
 import { Toasts } from './components/Toasts';
@@ -13,6 +13,7 @@ import { Project, Projects } from './views/Projects';
 import { FirstRun, Setup } from './views/Setup';
 import { Wall } from './views/Wall';
 
+const ShopMap = lazy(async () => ({ default: (await import('./views/ShopMap')).ShopMap }));
 // Only putback cloud shows these, so a putback at home never downloads them
 const Home = lazy(async () => ({ default: (await import('./views/Home')).Home }));
 const Account = lazy(async () => ({ default: (await import('./views/Account')).Account }));
@@ -68,7 +69,7 @@ function Login({ name, onDone }: { name: string; onDone(): Promise<void> }) {
   );
 }
 
-const HOME_NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/projects', label: 'Projects', Icon: IconFolders }];
+const HOME_NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/map', label: 'Map', Icon: IconMap2 }, { to: '/projects', label: 'Projects', Icon: IconFolders }];
 // Signed in to the cloud you are away from the drawers, so it opens on what needs attention
 const CLOUD_NAV = [{ to: '/', label: 'Home', Icon: IconHome }, { to: '/wall', label: 'Wall', Icon: IconLayoutGrid }, ...HOME_NAV.slice(1)];
 
@@ -104,7 +105,7 @@ function Shell({ loaded }: { loaded: boolean }) {
   if (first) return <main className="app-first">{loaded && <FirstRun />}<Toasts /></main>;
   const link = ({ to, label, Icon }: (typeof HOME_NAV)[number]) => <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined}><Icon aria-hidden />{label}</Link>;
   // Home has its own large Add button, so it is not offered twice there
-  const add = !locked && !(hosted && !station && path === '/') && <button type="button" className="btn btn-main add" onClick={() => openAdd()}><IconPlus aria-hidden />Add part</button>;
+  const add = !locked && !(hosted && !station && path === '/') && <button type="button" className="btn btn-main add" aria-label="Add part" onClick={() => openAdd()}><IconPlus aria-hidden />{small ? 'Add' : 'Add part'}</button>;
   const settings = <Link to={gear.to} className="icon-btn" aria-label={gear.label} aria-current={on(gear.to) ? 'page' : undefined}><gear.Icon aria-hidden /></Link>;
   const part = params.get('part'), id = path.match(/^\/projects\/([^/]+)/)?.[1];
   // In a station the corner holds the clock and the way out, not the account
@@ -130,6 +131,7 @@ function Shell({ loaded }: { loaded: boolean }) {
           : hosted && (path === '/account' || path.startsWith('/account/') || path.startsWith('/setup')) ? <Suspense fallback={null}><Account tab={path.split('/')[2] ?? ''} /></Suspense>
           : path === '/' || (hosted && path === '/wall') ? <Wall station={station} idle={station && idle && !part} />
           : path === '/find' ? <Find />
+          : path === '/map' ? <Suspense fallback={null}><ShopMap /></Suspense>
           : id ? <Project key={id} id={id} />
           : path === '/projects' ? <Projects />
           : path.startsWith('/setup') ? <Setup tab={path.split('/')[2] ?? ''} />

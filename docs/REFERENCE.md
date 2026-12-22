@@ -56,6 +56,9 @@ PUT  /parts/:id/image (raw body or multipart "file") -> PartView    DELETE /part
 PUT  /parts/:id/model?format=stl  -> PartView   DELETE /parts/:id/model
 POST /parts/:id/model/find -> { part, found: boolean, message }      (fetches from model providers, stores the file)
 GET  /files/<key>                 (immutable cache)
+GET  /map -> { units: MapUnit[] }    (boxes are fractions of the unit's picture, each tied to a shelf and maybe a bucket)
+POST /map/units {name, aspect?, spots?} 201   PATCH /map/units/:id   DELETE /map/units/:id 204
+PUT  /map/units/:id/image (a photo, when photos are on) -> MapUnit
 GET  /projects -> { projects: ProjectView[] }  POST /projects  GET /projects/:id -> ProjectDetail  PATCH  DELETE ?returnParts=true
 GET  /movements?partId&projectId&limit -> { movements }
 GET  /lookup?id=C25804            -> Lookup result (also accepts the text of a scanned LCSC/DigiKey/Mouser bag label)

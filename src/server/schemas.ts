@@ -66,6 +66,11 @@ export const shipment = z.object({ lines: z.array(shipmentLine).min(1).max(500),
 export const shipmentUndo = z.object({ received: z.array(z.object({ partId: id, name: z.string().max(200), quantity: whole, created: z.boolean(), movementId: id.nullable() })).min(1).max(500) });
 export const importPreview = z.object({ adapter: adapterId.default('csv'), options: options.optional(), text: z.string().optional() });
 
+const fraction = z.number().min(0).max(1);
+const spot = z.object({ id: id.optional(), shelf: z.string().max(80).default(''), bucket: z.string().max(80).default(''), x: fraction, y: fraction, w: fraction, h: fraction });
+export const mapUnitInput = z.object({ name: z.string().max(200), aspect: z.number().positive().optional(), spots: z.array(spot).max(200).optional() });
+export const mapUnitPatch = mapUnitInput.partial();
+
 /* A backup is written straight into the store, so it is checked field by field. */
 const key = z.string().refine(validKey, 'is not a valid file name').nullable();
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'is not a date');
@@ -81,6 +86,7 @@ export const snapshot = z.object({
   projects: z.array(z.object({ id, name: str.min(1), description: str, status, imageKey: key, createdAt: when, updatedAt: when })),
   allocations: z.array(z.object({ id, partId: id, projectId: id.nullable(), quantity: whole.min(1), updatedAt: when })),
   reservations: z.array(z.object({ id, partId: id, projectId: id, quantity: whole.min(1), actor: str, updatedAt: when })).optional(),
+  mapUnits: z.array(z.object({ id, name: str.min(1), imageKey: key, aspect: z.number().positive().max(10), spots: z.array(spot.extend({ id })).max(200), createdAt: when, updatedAt: when })).max(60).optional(),
   movements: z.array(z.object({ id, at: when, kind: z.enum(['added', 'used', 'returned', 'consumed', 'counted', 'moved']), partId: id, partName: str, projectId: id.nullable(), projectName: str.nullable(), quantity: whole, actor: str, note: str })),
 });
 /** Shape is right; now check that it hangs together. */

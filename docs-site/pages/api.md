@@ -43,6 +43,14 @@ curl -X POST -H "Authorization: Bearer $PUTBACK_TOKEN" -H "content-type: applica
 | `GET /movements?partId&projectId&limit` | History |
 | `GET /events` | Server-sent events named `change` |
 
+## The shop map
+
+| Request | What it does |
+|---|---|
+| `GET /map` | The units, and the boxes on each |
+| `POST /map/units`, `PATCH`, `DELETE /map/units/:id` | Body `{name, aspect?, spots?}`. A spot is `{shelf, bucket, x, y, w, h}`, with sizes as fractions of the picture |
+| `PUT /map/units/:id/image` | A photo of the unit, when photos are on |
+
 ## Lookup, delivery, import and backup
 
 | Request | What it does |

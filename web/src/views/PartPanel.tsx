@@ -1,5 +1,6 @@
-import { IconExternalLink, IconPencil } from '@tabler/icons-react';
+import { IconExternalLink, IconMap2, IconPencil } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
+import { findSpot } from '../../../src/core/map';
 import type { ModelRef, PartDetail } from '../../../src/core/types';
 import { Busy, Choice, Empty, Field, Stepper } from '../components/Bits';
 import { Model, Pic } from '../components/Pic';
@@ -25,6 +26,7 @@ export function PartPanel({ id }: { id: string }) {
       <div className="have">
         <span className="have-n"><b>{num(p.available)}</b> <span>available of {num(p.quantity)}{p.reserved > 0 && `, ${num(p.reserved)} reserved`}{statusWord(p) && <i className={`state is-${p.status}`}>{p.status === 'low' ? 'running low' : 'out'}</i>}</span></span>
         <span className="have-place">{place(p)}</span>
+        <OnMap p={p} />
       </div>
       <Actions key={p.id} p={p} />
       <Reserved p={p} />
@@ -39,6 +41,12 @@ export function PartPanel({ id }: { id: string }) {
       {editing && <PartForm part={p} onClose={() => setEditing(false)} onDeleted={close} />}
     </Sheet>
   );
+}
+
+function OnMap({ p }: { p: PartDetail }) {
+  const { data } = useLoad(api.map, 'map');
+  if (!data || !findSpot(data, p)) return null;
+  return <button type="button" className="btn" onClick={() => go(`/map?show=${p.id}`)}><IconMap2 aria-hidden />Show on map</button>;
 }
 
 const FORMATS: Record<string, ModelRef['format']> = { stl: 'stl', obj: 'obj', step: 'step', stp: 'step', wrl: 'wrl', glb: 'glb', '3mf': '3mf' };

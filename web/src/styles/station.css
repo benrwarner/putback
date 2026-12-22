@@ -34,6 +34,10 @@
   .station .top .brand { font-size: 1.1rem; margin-right: 8px; }
   .station .top nav a { padding: 0 12px; }
 }
+/* with Map in the menu there is no room for icons as well as the clock on a small screen */
+@media (min-width: 700px) and (max-width: 1199px) {
+  .station .top nav a svg { display: none; }
+}
 @media (min-width: 700px) and (max-width: 1023px) {
   .station .top .brand, .station .top nav a svg, .station-clock span { display: none; }
   .station.is-idle .station-news { top: auto; bottom: 16px; }

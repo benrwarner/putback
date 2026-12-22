@@ -2,7 +2,7 @@ import type { CatalogPart, ConnectionDef, ImportRow, OptionField, Options } from
 import type { Existing, Receipt, Received, ShipmentLine } from '../../../src/core/shipments';
 import type { CostReport, FeatureId, FeatureInfo, Features, PresetId } from '../../../src/core/features';
 import type {
-  Movement, PartDetail, PartInput, PartPatch, PartView, Project, ProjectDetail, ProjectInput, ProjectView, Snapshot, Summary,
+  MapUnit, MapUnitInput, Movement, PartDetail, PartInput, PartPatch, PartView, Project, ProjectDetail, ProjectInput, ProjectView, Snapshot, Summary,
 } from '../../../src/core/types';
 
 export type { CatalogPart, ImportRow, OptionField, Options, CostReport, FeatureId, FeatureInfo, Features, PresetId };
@@ -101,6 +101,11 @@ export const api = {
   /** quantity is the new total held for the project; 0 releases it */
   reserve: (id: string, projectId: string, quantity: number) => post<{ part: PartView }>(`/parts/${id}/reserve`, { projectId, quantity }),
   startBuild: (projectId: string) => post<{ taken: { part: PartView; quantity: number }[] }>(`/projects/${projectId}/start`),
+  map: async () => (await get<{ units: MapUnit[] }>('/map')).units,
+  createUnit: (u: MapUnitInput) => post<MapUnit>('/map/units', u),
+  updateUnit: (id: string, u: Partial<MapUnitInput>) => call<MapUnit>('PATCH', `/map/units/${id}`, u),
+  deleteUnit: (id: string) => call<void>('DELETE', `/map/units/${id}`),
+  putUnitImage: (id: string, file: Blob) => call<MapUnit>('PUT', `/map/units/${id}/image`, file),
   projects: async () => (await get<{ projects: ProjectView[] }>('/projects')).projects,
   project: (id: string) => get<ProjectDetail>(`/projects/${id}`),
   createProject: (p: ProjectInput) => post<Project>('/projects', p),

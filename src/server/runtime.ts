@@ -481,7 +481,7 @@ export class Runtime extends PartMedia {
 }
 
 async function counts(s: Store) {
-  return s.tx(async (t) => ({ parts: (await t.listParts()).length, projects: (await t.listProjects()).length, allocations: (await t.listAllocations()).length, movements: (await t.listMovements({ limit: 1_000_000 })).length }), { readonly: true });
+  return s.tx(async (t) => ({ parts: (await t.listParts()).length, projects: (await t.listProjects()).length, allocations: (await t.listAllocations()).length, movements: (await t.listMovements({ limit: 1_000_000 })).length, mapUnits: (await t.listMapUnits()).length }), { readonly: true });
 }
 const FEATURE_OFF: Record<FeatureId, string> = {
   mcp: 'Agent access is switched off. Turn it on in settings.', live: 'Live updates are switched off. Turn them on in settings.',

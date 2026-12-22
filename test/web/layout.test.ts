@@ -24,7 +24,7 @@ describe.each(SETS)('$label', ({ parts, long, reserve }) => {
       const part = (await mock.service.listParts()).find((p) => !reserve || p.reserved > 0)?.id;
       const bad: Record<string, string[]> = {};
       const look = async (label: string, root?: string) => { await page.waitForTimeout(150); const p = await problems(page, root); if (p.length) bad[label] = p.slice(0, 6); };
-      const views = ['/', '/find', '/find?q=zzz&status=low', '/projects', ...(project ? [`/projects/${project}`] : []), '/setup', '/setup/appearance', '/setup/features', '/setup/storage', '/setup/catalogs', '/setup/apps', '/setup/data'];
+      const views = ['/', '/map', '/find', '/find?q=zzz&status=low', '/projects', ...(project ? [`/projects/${project}`] : []), '/setup', '/setup/appearance', '/setup/features', '/setup/storage', '/setup/catalogs', '/setup/apps', '/setup/data'];
       for (const v of views) { await page.goto(mock.url + v); await page.locator('main > *').first().waitFor(); await look(v.replace(project ?? '-', ':id')); }
       await page.goto(mock.url);
       const next = page.getByRole('button', { name: 'Next page' });

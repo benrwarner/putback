@@ -181,3 +181,10 @@ label, .as-label { display: block; font-weight: 600; margin-bottom: 5px; }
 .signin p { color: var(--quiet); }
 .lapsed { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .lapsed .btn { color: var(--ink); }
+
+/* five places and Add part on a tablet held upright: the words alone, so larger text still fits */
+@media (min-width: 700px) and (max-width: 899px) {
+  .top nav a { padding: 0 9px; }
+  .top nav a svg { display: none; }
+  .brand { margin-right: 4px; }
+}
