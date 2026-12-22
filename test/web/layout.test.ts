@@ -86,3 +86,46 @@ it('shortens a long shelf name over a single drawer', async () => {
     expect(r.right).toBeLessThanOrEqual(r.ledge); expect(r.right).toBeLessThanOrEqual(r.screen); expect(r.dots).toBe('ellipsis');
   } finally { await page.close(); await mock.stop(); }
 }, 30_000);
+
+describe.each(['normal', 'xlarge'])('station mode with %s text', (text) => {
+  it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s', async (size) => {
+    const mock = await app.mock({ parts: 45, long: true });
+    const { page, errors } = await app.page(size);
+    try {
+      await wear(page, { text });
+      const bad: Record<string, string[]> = {};
+      for (const v of ['/?station', '/find', '/projects']) {
+        await page.goto(mock.url + v);
+        await page.locator('.station-clock').waitFor();
+        await page.locator('main > *').first().waitFor();
+        await page.waitForTimeout(300);
+        const p = await problems(page);
+        if (p.length) bad[v] = p.slice(0, 6);
+      }
+      expect(bad).toEqual({});
+      expect(errors).toEqual([]);
+    } finally { await page.close(); await mock.stop(); }
+  }, 90_000);
+});
+
+describe('station mode', () => {
+  it('starts from the header, shows who changed what, and can be left', async () => {
+    const mock = await app.mock({ parts: 45 });
+    const { page, errors } = await app.page('1920x1080');
+    try {
+      await page.goto(mock.url);
+      await page.getByRole('button', { name: 'Station mode' }).click();
+      await page.locator('.station-clock').waitFor();
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+      const part = (await mock.service.listParts()).find((p) => p.available > 2)!;
+      await mock.service.usePart(part.id, { quantity: 1 }, { actor: 'Claude' });
+      await page.locator('.station-news button').waitFor();
+      expect(await page.locator('.station-news').textContent()).toContain(part.name);
+      await page.getByRole('button', { name: 'Leave station mode' }).click();
+      await page.locator('.station-clock').waitFor({ state: 'detached' });
+      await page.reload();
+      await page.getByRole('button', { name: 'Station mode' }).waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); await mock.stop(); }
+  }, 60_000);
+});

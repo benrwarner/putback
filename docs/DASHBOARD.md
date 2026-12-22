@@ -14,6 +14,9 @@ self-hosted putback serves, with Home and Account on top.
 | Account: Your data | Download, move home, move here, restore |
 | Account: Appearance | Theme, colours, button colour, text size, drawer size, corners |
 
+Station mode (the expand button beside Account) fills the screen with the wall, a clock and recent changes, for a
+monitor that stays up. It is the same at home.
+
 Home never scrolls. Each panel shows as many rows as fit and says how many more there are. On a phone the four panels
 are one panel with a switch.
 

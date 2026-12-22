@@ -16,6 +16,19 @@ The numbers across the top are totals. Press one to see those parts.
 
 The wall never scrolls. When there are more drawers than fit, use the arrows at the bottom, swipe, or use Page Up and Page Down. The arrow keys move between drawers.
 
+## Station mode
+
+For a monitor or tablet that stays on the wall. Press the expand button at the top right. putback fills the screen and becomes a board: a clock, the totals, the drawers, and on a wide screen what is running low and what changed lately.
+
+- When an agent or another device changes stock, a banner names the part and where it lives, and the wall turns to its page.
+- Left alone for 20 seconds, the buttons and pointer fade out, and the wall goes round its pages.
+- Left alone for two minutes, it returns to the wall.
+- Press Escape, or the button beside the clock, to leave.
+
+Add `?station` to the address (for example `http://putback.local:8480/?station`) to have a kiosk or bookmark open straight into it. Browsers only fill the screen after a press, so use **Fill the screen** once, or start the browser in kiosk mode.
+
+The screen is kept awake where the browser allows it, which is on `https` or `localhost`. On plain `http` across your network, turn off sleep in the device's own settings.
+
 ## Find
 
 ![The Find screen with its search box, filters and results.](/images/find.jpg)

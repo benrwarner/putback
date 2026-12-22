@@ -1,0 +1,55 @@
+/* station mode: read from across a room, so it grows with the screen, and the controls step back when nobody is there */
+:root[data-station][data-text=normal] { font-size: clamp(16px, .6vw + 9px, 34px); }
+@media (min-width: 1800px) and (min-height: 900px) { :root[data-station] { --metric: 104px; --pad: 32px; } }
+@media (min-width: 3000px) and (min-height: 1600px) { :root[data-station] { --metric: 168px; --pad: 48px; } }
+
+.station .top { padding-block: 14px 12px; }
+.station .top nav a { min-height: 52px; padding: 0 20px; font-size: 1.1rem; }
+.station .top .btn.add { min-height: 52px; }
+.station-corner { display: flex; align-items: center; gap: 10px; flex: none; }
+.station-clock { display: grid; justify-items: end; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 8px; }
+.station-clock b { font-size: 2rem; font-weight: 800; font-stretch: 118%; }
+.station-clock span { font-size: .85rem; font-weight: 600; color: var(--quiet); }
+
+.station .top nav, .station .top .btn.add, .station-fill, .station-exit, .station .pager button, .station > .bottom { transition: opacity .4s; }
+.station.is-idle { cursor: none; }
+.station.is-idle * { cursor: none; }
+.station.is-idle .top nav, .station.is-idle .top .btn.add, .station.is-idle .station-fill, .station.is-idle .station-exit, .station.is-idle .pager button { opacity: 0; pointer-events: none; }
+
+.station-rail { width: 19rem; flex: none; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.station-rail .low-list { width: auto; flex: 1 1 0; min-height: 0; }
+.station-lately button { padding: 0 14px; border-left-color: var(--use); }
+
+.station-news { position: fixed; z-index: 20; left: 50%; bottom: calc(var(--pad) + 8px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2 * var(--pad)); }
+.station-news button { display: flex; align-items: baseline; gap: .8em; max-width: 100%; padding: .5em .9em; background: var(--ink); color: var(--cabinet); border-radius: var(--radius); font-size: 1.6rem; font-weight: 600; box-shadow: 0 8px 30px var(--scrim); animation: arrive .3s ease-out; }
+.station-news strong { font-weight: 800; font-stretch: 112%; }
+/* with nobody there the top bar is empty, and news there covers no drawer */
+.station.is-idle .station-news { top: 10px; bottom: auto; }
+@keyframes arrive { from { transform: translateY(12px); opacity: 0; } }
+
+/* the bar has to hold the clock too, so words give way as it narrows */
+@media (max-width: 1365px) {
+  .station-fill { padding: 0 12px; }
+  .station-fill span { display: none; }
+  .station .top .brand { font-size: 1.1rem; margin-right: 8px; }
+  .station .top nav a { padding: 0 12px; }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .station .top .brand, .station .top nav a svg, .station-clock span { display: none; }
+  .station.is-idle .station-news { top: auto; bottom: 16px; }
+  .station .top, .station-corner { gap: 6px; }
+  .station .top nav a { padding: 0 8px; font-size: 1rem; }
+  .station .top .btn.add { padding: 0 8px; font-size: 1rem; }
+  .station .top .btn.add svg { display: none; }
+  .station-clock { margin-left: 0; }
+  .station-clock b { font-size: 1.5rem; }
+}
+@media (max-width: 699px) {
+  .station .top { padding-block: 4px; }
+  .station-corner { margin-left: auto; gap: 4px; }
+  .station-clock b { font-size: 1.3rem; }
+  .station-clock span, .station-fill { display: none; }
+  .station-news { bottom: 70px; }
+  .station.is-idle .station-news { bottom: 70px; top: auto; }
+  .station-news button { font-size: 1rem; flex-wrap: wrap; row-gap: 0; }
+}
