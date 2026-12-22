@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSpot, spotWords } from '../../src/core/map.js';
+import { cellName, column, findSpot, gridOf, spotWords } from '../../src/core/map.js';
 import { InventoryService } from '../../src/core/service.js';
 import type { MapSpot, MapUnit } from '../../src/core/types.js';
 import { checkSnapshot, parse, snapshot } from '../../src/server/schemas.js';
@@ -22,6 +22,26 @@ describe('finding a part on the map', () => {
     expect(spotWords(findSpot([rack], { shelf: '1', bucket: '' })!)).toBe('Garage rack, at the top');
     expect(spotWords(findSpot([rack], { shelf: '2', bucket: '14' })!)).toBe('Garage rack, second from the top, second from the left');
     expect(spotWords({ unit: unit([box('1', 0, 0)]), spot: unit([box('1', 0, 0)]).spots[0]! })).toBe('Garage rack');
+  });
+});
+
+describe('a unit laid out as a table', () => {
+  const cell = (col: number, row: number) => box(String(row + 1), 0.05 + col * 0.45, 0.05 + row * 0.12, String(col + 1));
+  const cabinet = unit(Array.from({ length: 14 }, (_, i) => cell(i % 2, Math.floor(i / 2))));
+  it('letters the columns and numbers the rows', () => {
+    const table = gridOf(cabinet.spots)!;
+    expect([table.cols.length, table.rows.length]).toEqual([2, 7]);
+    expect(cellName(table, 's0')).toBe('A1');
+    expect(cellName(table, 's13')).toBe('B7');
+    expect(spotWords(findSpot([cabinet], { shelf: '7', bucket: '2' })!)).toBe('Garage rack, B7 (seventh from the top, second from the left)');
+    expect([column(25), column(26)]).toEqual(['Z', 'AA']);
+  });
+  it('allows a few empty cells, but leaves a rack of shelves or a scatter of boxes alone', () => {
+    expect(gridOf(cabinet.spots.slice(0, 13))).not.toBeNull();
+    expect(gridOf(unit([box('1', 0.1, 0.1), box('2', 0.1, 0.4)]).spots)).toBeNull();
+    expect(gridOf(unit([box('1', 0.1, 0.1), box('2', 0.1, 0.5), box('2', 0.6, 0.5, '14'), box('3', 0.1, 0.8)]).spots)).toBeNull();
+    expect(gridOf([...cabinet.spots.slice(0, 13), { ...cabinet.spots[13]!, w: 0.6 }])).toBeNull();
+    expect(gridOf([])).toBeNull();
   });
 });
 

@@ -49,6 +49,8 @@ Press **Edit**, then tap a shelf to add a box, or drag to draw one. Drag a box t
 
 On a part, **Show on map** lights up its box and says where it is in words, such as "Garage rack, second from the top". Your agent says the same when you ask where something is. Press a box to list what is on that shelf.
 
+When a unit is laid out as a table, such as a drawer cabinet, the map letters its columns and numbers its rows, so a box is also called something like B7: second column, seventh row down.
+
 Photos need the photos [feature](/settings/). The map is included in [backups](/backup/).
 
 ## Open a part
