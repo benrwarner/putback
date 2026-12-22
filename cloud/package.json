@@ -1,0 +1,17 @@
+{
+  "name": "putback-cloud",
+  "private": true,
+  "type": "module",
+  "description": "Hosted storage and MCP access for putback",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

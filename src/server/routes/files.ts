@@ -4,7 +4,7 @@ import type { AppEnv } from '../app.js';
 import { MAX_IMAGE, MAX_MODEL, checkImage, checkModel, modelFormat, readUpload, typeOf, validKey } from '../files.js';
 import type { Runtime } from '../runtime.js';
 
-export function fileRoutes(api: Hono<AppEnv>, rt: Runtime) {
+export function fileRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'feature' | 'storeFile' | 'removeFiles' | 'findModel' | 'files'>) {
   api.put('/parts/:id/image', async (c) => {
     rt.feature('photos');
     const id = c.req.param('id');

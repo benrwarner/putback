@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { AdapterDef, BlobDef, BlobStore, CatalogDef, CatalogPart, CatalogProvider, ConnectionContext, ConnectionDef, ImporterDef, Logger, ModelDef, ModelProvider, Options, Store, StoreDef } from '../core/adapters.js';
+import type { AdapterDef, BlobDef, BlobStore, CatalogDef, CatalogProvider, ConnectionContext, ConnectionDef, ImporterDef, Logger, ModelDef, ModelProvider, Options, Store, StoreDef } from '../core/adapters.js';
 import { FEATURE_IDS, type FeatureId, type Features } from '../core/features.js';
-import { InventoryService, type Who } from '../core/service.js';
-import { AppError, type ModelRef, type PartInput, type PartView } from '../core/types.js';
+import { InventoryService } from '../core/service.js';
+import { AppError } from '../core/types.js';
 import { Auth, hashToken } from './auth.js';
 import { SET, loadStored, optionsForUrl, overlay, readEnv, redact, resolveOptions, saveStored, unmaskOptions, type AppConfig, type Env, type EnvConfig, type Placement, type StoredConfig } from './config.js';
 import { SwitchableStore } from './db.js';
 import { EventHub } from './events.js';
-import { MAX_MODEL, checkModel, fetchImage, newKey, typeOf } from './files.js';
 import { consoleLog, message } from './log.js';
+import { PartMedia } from './media.js';
 import type { ConnectionManager, Loaders, Lookup, ModuleName, Modules } from './modules.js';
 import { Gate, withTimeout } from './util.js';
 
@@ -47,7 +47,7 @@ export interface SetupPatch {
 }
 export interface RuntimeOptions { env?: Env; modules?: Partial<Loaders>; log?: Logger; retryMs?: number }
 
-export class Runtime {
+export class Runtime extends PartMedia {
   readonly log: Logger;
   readonly env: EnvConfig;
   readonly db = new SwitchableStore();
@@ -78,6 +78,7 @@ export class Runtime {
   get stopping() { return this.stopped; }
 
   constructor(o: RuntimeOptions = {}) {
+    super();
     this.log = o.log ?? consoleLog;
     this.env = readEnv(o.env ?? process.env, this.log);
     this.loaders = { ...LOADERS, ...o.modules };
@@ -228,29 +229,8 @@ export class Runtime {
   /** Runs something that writes files; waits while files are being moved to another place. */
   withFiles<T>(fn: (b: BlobStore) => Promise<T>): Promise<T> { return this.fileGate.shared(async () => fn(await this.files())); }
 
-  async storeFile(kind: 'images' | 'models', ext: string, data: Uint8Array, partId: string, model?: Omit<ModelRef, 'key'>): Promise<PartView> {
-    const key = newKey(kind, ext);
-    const r = await this.withFiles(async (b) => {
-      await b.put(key, data, typeOf(key));
-      try { return await this.service.setFile(partId, model ? { model: { key, ...model } } : { imageKey: key }); } catch (e) { await b.delete(key).catch(() => {}); throw e; }
-    });
-    await this.removeFiles(r.orphan);
-    return r.part;
-  }
-  /** Deletes files nothing points at any more. A failure leaves an unused file behind, never a broken part. */
-  async removeFiles(keys: string[]) {
-    if (!keys.length) return;
-    try {
-      const used = new Set(await this.fileKeys());
-      await this.withFiles(async (b) => { for (const k of keys) if (!used.has(k)) await b.delete(k); });
-    } catch (e) { this.log.warn(`An unused file could not be deleted: ${message(e)}`); }
-  }
-  private fileKeys(): Promise<string[]> {
-    return this.db.tx(async (t) => [...(await t.listParts()).flatMap((p) => [p.imageKey, p.model?.key]), ...(await t.listProjects()).map((p) => p.imageKey)].filter((k): k is string => !!k), { readonly: true });
-  }
-
-  /* ---------- catalog and 3D models ---------- */
-  private async modelProviders() {
+  /* ---------- 3D models ---------- */
+  protected async modelProviders() {
     if (!this.models) {
       const out: ModelProvider[] = [];
       for (const d of await this.defs('model')) try { out.push(await d.create(resolveOptions(d, {}), this.adapterContext())); } catch (e) { this.log.warn(`3D source ${d.label}: ${message(e)}`); }
@@ -258,39 +238,8 @@ export class Runtime {
     }
     return this.models;
   }
-  async findModel(id: string, lcscId?: string): Promise<{ part: PartView; found: boolean; message: string }> {
-    const part = await this.service.getPart(id);
-    const known = lcscId ?? part.catalog?.lcscId ?? (part.catalog && /^C\d+$/i.test(part.catalog.id) ? part.catalog.id : undefined);
-    if (!known && !part.package && !part.partNumber) return { part, found: false, message: 'Add the package (for example SOIC-8) or a catalog number first, so there is something to search for.' };
-    const { findModel } = await this.load('models');
-    const hit = await findModel(await this.modelProviders(), { ...(known && { lcscId: known }), partNumber: part.partNumber, package: part.package, category: part.category });
-    if (!hit) return { part, found: false, message: `No 3D model was found for ${part.name}. You can upload one instead.` };
-    const data = await withTimeout(hit.fetch(), 30_000, hit.source);
-    if (data.length > MAX_MODEL) throw new AppError('invalid', 'The model that was found is too big to keep.');
-    checkModel(data, hit.format);
-    const { fetch: _f, ...ref } = hit;
-    const next = await this.storeFile('models', hit.format, data, id, ref);
-    return { part: next, found: true, message: hit.match === 'exact' ? `Found the exact model on ${hit.source}.` : `Found a model of the ${part.package || 'right'} package on ${hit.source}. It has the right shape but is not this exact part.` };
-  }
-  /** The photo and model are extras: if they cannot be fetched the part is still added. */
-  async addFromCatalog(p: CatalogPart, extra: Partial<PartInput>, who: Who, o: { withModel?: boolean; wait?: boolean } = {}): Promise<PartView> {
-    const own = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)) as Partial<PartInput>;
-    let part = await this.service.createPart({
-      name: p.name || p.partNumber || p.id, category: p.category, partNumber: p.partNumber, manufacturer: p.manufacturer, description: p.description, package: p.package,
-      specs: p.specs.slice(0, 8), datasheetUrl: /^https?:\/\//i.test(p.datasheetUrl) ? p.datasheetUrl : '',
-      catalog: { provider: p.provider, id: p.id, ...(p.url && { url: p.url }), ...(p.lcscId && { lcscId: p.lcscId }) }, ...own,
-    }, who);
-    const extras = async () => {
-      if (p.imageUrl && this.config.features.photos) try { part = await this.saveImageFrom(part.id, p.imageUrl); } catch (e) { this.log.warn(`No picture for ${part.name}: ${message(e)}`); }
-      if (o.withModel && this.config.features.models3d) try { part = (await this.findModel(part.id, p.lcscId)).part; } catch (e) { this.log.warn(`No 3D model for ${part.name}: ${message(e)}`); }
-    };
-    if (o.wait) await extras(); else this.inBackground('Catalog extras', extras());
-    return this.service.getPart(part.id).then(({ usedIn: _u, recent: _r, ...v }) => v);
-  }
-  async saveImageFrom(partId: string, url: string, o: { allowPrivate?: boolean } = {}) {
-    const { data, ext } = await fetchImage(url, o);
-    return this.storeFile('images', ext, data, partId);
-  }
+  features() { return this.config.features; }
+  protected override modelSearch() { return this.load('models'); }
 
   /* ---------- applying settings ---------- */
   /** Brings what is running in line with the config, touching only what changed. Optional parts never throw. */

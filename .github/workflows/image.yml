@@ -1,7 +1,7 @@
 name: Test and publish image
 on:
-  push: { branches: [main], tags: ["v*"], paths-ignore: ["site/**", "billing/**"] }
-  pull_request: { paths-ignore: ["site/**", "billing/**"] }
+  push: { branches: [main], tags: ["v*"], paths-ignore: ["site/**", "billing/**", "cloud/**"] }
+  pull_request: { paths-ignore: ["site/**", "billing/**", "cloud/**"] }
 permissions: { contents: read, packages: write }
 jobs:
   build:
