@@ -156,7 +156,7 @@ export async function installLibrary(sourceId: string, dataDir: string): Promise
         if (head.length < 200) head += c.toString('utf8');
         done(null, c);
       } });
-      await pipeline(Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]), check, createWriteStream(part));
+      await pipeline(Readable.fromWeb(res.body as unknown as Parameters<typeof Readable.fromWeb>[0]), check, createWriteStream(part));
       if (!/^\uFEFF?"?lcsc"?,/.test(head)) throw new AppError('unavailable', 'The download was not the part list that was expected. The library was not changed.');
       await rename(part, target);
     } catch (e) {
