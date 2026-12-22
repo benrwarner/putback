@@ -52,7 +52,7 @@ class CloudParts extends PartMedia {
 }
 
 export class Inventory extends DurableObject<Env> {
-  private app!: Hono<AppEnv>;
+  private app: Hono<AppEnv> | null = null;
   private service!: InventoryService;
   private account = '';
 
@@ -60,20 +60,41 @@ export class Inventory extends DurableObject<Env> {
     super(ctx, env);
     // Answered without waking the object, so an idle wall costs nothing
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    void ctx.blockConcurrencyWhile(async () => {
-      this.account = (await ctx.storage.get<string>('account')) ?? '';
-      const store = durableStore(ctx.storage);
-      await store.init();
-      this.service = new InventoryService(store);
-      this.app = this.build(r2Files(env.FILES, ctx.storage.sql, () => this.account, Number(env.FILE_LIMIT_MB) || 1024));
-      this.service.on((e) => { this.broadcast(JSON.stringify(e)); this.ctx.waitUntil(this.scheduleBackup()); });
+    void ctx.blockConcurrencyWhile(() => this.open());
+  }
+
+  private async open() {
+    this.account = (await this.ctx.storage.get<string>('account')) ?? '';
+    const store = durableStore(this.ctx.storage);
+    await store.init();
+    this.service = new InventoryService(store);
+    this.app = this.build(r2Files(this.env.FILES, this.ctx.storage.sql, () => this.account, Number(this.env.FILE_LIMIT_MB) || 1024));
+    this.service.on((e) => { this.broadcast(JSON.stringify(e)); this.ctx.waitUntil(this.scheduleBackup()); });
+  }
+
+  /** Everything this account keeps here: open walls, the database, the pending copy, and its files in R2. */
+  async purge(account: string) {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      for (const ws of this.ctx.getWebSockets()) try { ws.close(4001, 'Account deleted'); } catch { /* already gone */ }
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      // Its tables are gone, so the next request, if one ever comes, starts over
+      this.app = null;
+      this.account = '';
+      let cursor: string | undefined;
+      do {
+        const found = await this.env.FILES.list({ prefix: `accounts/${account}/`, cursor });
+        if (found.objects.length) await this.env.FILES.delete(found.objects.map((o) => o.key));
+        cursor = found.truncated ? found.cursor : undefined;
+      } while (cursor);
     });
   }
 
   override async fetch(req: Request): Promise<Response> {
+    if (!this.app) await this.ctx.blockConcurrencyWhile(async () => { if (!this.app) await this.open(); });
     const account = req.headers.get(ACCOUNT)!;
     if (this.account !== account) await this.ctx.storage.put('account', (this.account = account));
-    return readOnly.run(req.headers.get(ENTITLED) !== '1', async () => this.app.fetch(req));
+    return readOnly.run(req.headers.get(ENTITLED) !== '1', async () => this.app!.fetch(req));
   }
 
   private build(blobs: BlobStore) {

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const state = mkdtempSync(join(tmpdir(), 'putback-cloud-'));
 const token = () => `pbk_${randomBytes(32).toString('base64url')}`;
-const ann = token(), bob = token(), lapsed = token(), small = token();
+const ann = token(), bob = token(), lapsed = token(), small = token(), gone = token();
 let worker: Unstable_DevWorker;
 
 const wrangler = (...args: string[]) => execFileSync('npx', ['wrangler', ...args, '--env', 'test', '--local', '--persist-to', state], { cwd: root, stdio: 'pipe', env: { ...process.env, CI: '1' } });
@@ -23,9 +23,9 @@ beforeAll(async () => {
     INSERT INTO tokens (id, account_id, name, hash, created_at) VALUES ('${id}', '${id}', 'test', '${createHash('sha256').update(t).digest('base64url')}', 0);
     INSERT INTO subscriptions (id, account_id, plan, status, synced_at) VALUES ('${id}', '${id}', 'cloud', '${status}', 0);`;
   const seed = join(state, 'seed.sql');
-  writeFileSync(seed, account('ann', ann, 'active') + account('bob', bob, 'past_due') + account('lapsed', lapsed, 'canceled') + account('small', small, 'active'));
+  writeFileSync(seed, account('ann', ann, 'active') + account('bob', bob, 'past_due') + account('lapsed', lapsed, 'canceled') + account('small', small, 'active') + account('gone', gone, 'active'));
   wrangler('d1', 'execute', 'DB', `--file=${seed}`);
-  worker = await unstable_dev(join(root, 'src/index.ts'), { config: join(root, 'wrangler.jsonc'), env: 'test', persistTo: state, local: true, vars: { FILE_LIMIT_MB: '1' }, experimental: { disableExperimentalWarning: true } });
+  worker = await unstable_dev(join(root, 'test/worker.ts'), { config: join(root, 'wrangler.jsonc'), env: 'test', persistTo: state, local: true, vars: { FILE_LIMIT_MB: '1' }, experimental: { disableExperimentalWarning: true } });
 });
 afterAll(async () => { await worker?.stop(); rmSync(state, { recursive: true, force: true }); });
 
@@ -141,5 +141,25 @@ describe('moving files over', () => {
     expect((await put(lapsed, key)).status).toBe(403);
     expect((await put(ann, key)).status).toBe(204);
     expect((await call(ann, 'GET', `/api/v1/files/${key}`)).bytes.length).toBe(1000);
+  });
+});
+
+describe('a deleted account', () => {
+  it('loses its inventory and files, and nobody else does', async () => {
+    const part = (await call(gone, 'POST', '/api/v1/parts', { name: 'Erase me', quantity: 1 })).json['id'];
+    expect((await call(gone, 'PUT', `/api/v1/parts/${part}/image`, PNG(64), { 'content-type': 'image/png' })).status).toBeLessThan(300);
+    const key = (await call(gone, 'GET', `/api/v1/parts/${part}`)).json['imageKey'] as string;
+    expect((await call(gone, 'GET', `/api/v1/files/${key}`)).status).toBe(200);
+    await call(ann, 'POST', '/api/v1/parts', { name: 'Keep me', quantity: 1 });
+
+    expect((await worker.fetch('/__purge/gone')).status).toBe(204);
+    // The token is billing's to revoke; here it still opens what is now an empty inventory
+    expect((await call(gone, 'GET', '/api/v1/parts')).json['parts']).toEqual([]);
+    expect((await call(gone, 'GET', `/api/v1/files/${key}`)).status).toBe(404);
+    expect(JSON.stringify((await call(ann, 'GET', '/api/v1/parts')).json)).toContain('Keep me');
+    expect((await worker.fetch('/__purge/gone')).status).toBe(204);
+  });
+  it('refuses an id that could reach further', async () => {
+    expect((await worker.fetch('/__purge/')).status).toBe(500);
   });
 });

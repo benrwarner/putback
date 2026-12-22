@@ -3,6 +3,7 @@ import { authenticate } from '../../billing/src/auth';
 import { ACCOUNT, ENTITLED, type Env } from './env';
 
 export { Inventory } from './inventory';
+export { Purge } from './purge';
 
 const fail = (status: number, code: string, message: string, headers?: Record<string, string>) => Response.json({ error: { code, message } }, { status, headers });
 

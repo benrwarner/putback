@@ -52,3 +52,7 @@ npx wrangler deploy --env test
 ```
 
 The real one (`wrangler deploy`) uses a bucket called `putback-cloud`. Before going live, give the test copy a database of its own.
+
+## Deleting an account
+
+billing/ calls the `Purge` entrypoint (`src/purge.ts`) over a service binding. It closes that account's walls, empties its Durable Object and deletes `accounts/<id>/` in R2, nightly copies included. Deploy this Worker before billing/.
