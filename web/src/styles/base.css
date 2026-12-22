@@ -138,3 +138,9 @@ label, .as-label { display: block; font-weight: 600; margin-bottom: 5px; }
 .login h1 { font-size: 2.4rem; font-weight: 800; font-stretch: 118%; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 :root[data-motion=off] * { animation: none !important; transition: none !important; }
+
+/* putback cloud */
+.signin { display: grid; gap: 14px; justify-items: stretch; text-align: center; width: min(420px, 100%); }
+.signin p { color: var(--quiet); }
+.lapsed { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lapsed .btn { color: var(--ink); }

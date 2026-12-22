@@ -74,21 +74,25 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
       addEventListener('focus', f); document.addEventListener('visibilitychange', f);
       return () => { removeEventListener('focus', f); document.removeEventListener('visibilitychange', f); };
     }
-    const es = new EventSource('/api/v1/events');
     let dropped = false;
-    es.onopen = () => { if (dropped) void reload(); dropped = false; };
-    es.onerror = () => { dropped = true; };
-    es.addEventListener('change', (ev) => {
-      const e = JSON.parse((ev as MessageEvent<string>).data) as AppEvent;
+    const hear = (data: string) => {
+      const e = JSON.parse(data) as AppEvent;
       if (e.type === 'movement') show(e.movement, e.part);
       else if (e.type === 'part.created' || e.type === 'part.updated') upsert(e.part);
       else if (e.type === 'part.deleted') { setParts((all) => all.filter((p) => p.id !== e.partId)); totalsSoon(); }
       // Also sent when the link to putback cloud drops or comes back
       else if (e.type === 'reset') { void reload(); void reloadApp(); }
       else totalsSoon();
-    });
+    };
+    const opened = () => { if (dropped) void reload(); dropped = false; };
+    // putback cloud says what changed over a WebSocket, so an idle screen costs nothing there
+    if (app.hosted) return liveSocket(hear, opened, () => { dropped = true; });
+    const es = new EventSource('/api/v1/events');
+    es.onopen = opened;
+    es.onerror = () => { dropped = true; };
+    es.addEventListener('change', (ev) => hear((ev as MessageEvent<string>).data));
     return () => es.close();
-  }, [app.features.live, reload, reloadApp, show, upsert, totalsSoon]);
+  }, [app.features.live, app.hosted, reload, reloadApp, show, upsert, totalsSoon]);
 
   const run = useCallback(async (part: PartView, text: string | ((now: PartView) => string), fn: () => Promise<{ part: PartView; movement: Movement }>, undo: (() => Promise<{ part: PartView; movement: Movement }>) | null) => {
     try {
@@ -130,6 +134,19 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
   const value = useMemo<Data>(() => ({ app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count }),
     [app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count]);
   return <Ctx.Provider value={value}>{children(loaded)}</Ctx.Provider>;
+}
+
+/** A WebSocket that reconnects by itself and is pinged, so a silent loss is noticed. Returns how to stop. */
+function liveSocket(hear: (data: string) => void, opened: () => void, lost: () => void) {
+  let ws: WebSocket, retry: ReturnType<typeof setTimeout>, beat: ReturnType<typeof setInterval>, wait = 1000, stopped = false;
+  const connect = () => {
+    ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/v1/live`);
+    ws.onopen = () => { wait = 1000; beat = setInterval(() => ws.send('ping'), 30_000); opened(); };
+    ws.onmessage = (m) => { if (m.data !== 'pong') hear(String(m.data)); };
+    ws.onclose = () => { clearInterval(beat); if (stopped) return; lost(); retry = setTimeout(connect, wait); wait = Math.min(wait * 2, 30_000); };
+  };
+  connect();
+  return () => { stopped = true; clearTimeout(retry); clearInterval(beat); ws.close(); };
 }
 
 /** Load something for the current view and load it again when the inventory changes. Keeps the old value while loading. */

@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
+  // The web app people see after signing in: the same one a self-hosted putback serves. run_worker_first keeps this
+  // Worker in charge of every address. The sign-in, plan and checkout pages come from billing/ over a service binding.
+  "build": { "command": "npm run build:web", "cwd": ".." },
+  "assets": { "directory": "../dist/web", "binding": "ASSETS", "run_worker_first": true, "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  "services": [{ "binding": "BILLING", "service": "putback-billing" }],
   "observability": { "enabled": true },
   "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inventory"] }],
@@ -18,6 +23,7 @@
   "env": {
     "test": {
       "name": "putback-cloud-test",
+      "services": [{ "binding": "BILLING", "service": "putback-billing" }],
       "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
       // The sandbox accounts database, so signing in there gives a token that works here. billing/ owns its tables:
       // never apply migrations to it from here. migrations_dir is for the local test database.

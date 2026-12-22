@@ -5,6 +5,10 @@ export interface Env {
   LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Where people sign in: the billing Worker, which also hands out tokens to apps. */
   AUTH_URL?: string;
+  /** The built web app, for people who sign in from a browser. */
+  ASSETS?: Fetcher;
+  /** The billing Worker, which serves the sign-in, plan and checkout pages under this address. */
+  BILLING?: Fetcher;
   /** Photos and 3D files each account may keep. */
   FILE_LIMIT_MB?: string;
 }
