@@ -14,34 +14,20 @@ export function Ways() {
   };
   return (
     <section className="ways">
-      <Rise><h2>Your machine or ours.</h2></Rise>
-      <div className="two">
-        <Rise className="way">
-          <article id="self-host">
-            <header><h3>Self-hosted</h3><p><b>Free</b><span>Available now</span></p></header>
-            <ul>
-              <li>Your parts stay on your own disk</li>
-              <li>The whole app, open source under MIT</li>
-              <li>Agents connect over MCP on your network</li>
-              <li>Docker, k3s, CasaOS or plain Node</li>
-            </ul>
-            <div className="command"><code ref={code}>{RUN_PARTS.map((s) => <Fragment key={s}><span>{s}</span> </Fragment>)}</code></div>
-            <div className="row"><button type="button" className="btn btn-main js-only" onClick={copy}>{copied ? 'Copied' : 'Copy command'}</button><a className="btn" href={`${REPO}#run-it`}>Setup guide</a></div>
-          </article>
-        </Rise>
-        <Rise className="way" delay={0.08}>
-          <article id="cloud">
-            <header><h3>Cloud</h3><p><b>$5<i> a month</i></b><span>Coming soon</span></p></header>
-            <ul>
-              <li>Cloud storage for your parts, photos and 3D files</li>
-              <li>Cloud MCP: one address your agent reaches from anywhere</li>
-              <li>No server to run and no tunnel to set up</li>
-              <li>One plan covers both</li>
-            </ul>
-            <p className="note-line">Not open yet. You can self-host today, and the whole setup stays open source.</p>
-            <div className="row"><a className="btn btn-main" href={REPO}>Follow along on GitHub</a></div>
-          </article>
-        </Rise>
+      <Rise><h2>Your shelf or ours.</h2></Rise>
+      <div className="halves">
+        <article id="self-host" className="half is-own">
+          <header><h3>Self-hosted</h3><p><b>Free</b><span>available now</span></p></header>
+          <p>The whole app on a machine you own. MIT licence, your parts on your disk, agents over MCP on your network.</p>
+          <div className="command"><code ref={code}>{RUN_PARTS.map((s) => <Fragment key={s}><span>{s}</span> </Fragment>)}</code></div>
+          <div className="row"><button type="button" className="btn btn-tape js-only" onClick={copy}>{copied ? 'Copied' : 'Copy command'}</button><a className="btn" href={`${REPO}#run-it`}>Setup guide</a></div>
+        </article>
+        <article id="cloud" className="half is-cloud">
+          <header><h3>Cloud</h3><p><b>$5</b><span>a month, coming soon</span></p></header>
+          <p>Cloud storage and cloud MCP in one plan. Your agent gets one address that works from anywhere, with no server or tunnel to set up.</p>
+          <p className="command">Not open yet. The same app is yours to host today, and it stays open source.</p>
+          <div className="row"><a className="btn btn-tape" href={REPO}>Follow along on GitHub</a></div>
+        </article>
       </div>
     </section>
   );
