@@ -8,6 +8,8 @@ export interface Env {
   PORTAL_CONFIG_ID?: string;
   PORTAL_LOGIN_URL?: string;
   ALLOW_LIVE?: string;
+  /** The cloud addresses apps may ask to use. */
+  CLOUD_URLS?: string;
 }
 
 export const PLANS = {

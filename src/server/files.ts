@@ -65,7 +65,7 @@ export async function readUpload(req: Request, max: number): Promise<{ data: Uin
   const type = req.headers.get('content-type') ?? '';
   if (!type.toLowerCase().startsWith('multipart/form-data')) return { data: await readCapped(req, max), type, name: '' };
   const body = await readCapped(req, max + 64 * 1024);
-  let file: FormDataEntryValue | null;
+  let file: File | string | null;
   try { file = (await new Response(body, { headers: { 'content-type': type } }).formData()).get('file'); } catch { throw new AppError('invalid', 'The upload was cut off. Try again.'); }
   if (!file || typeof file === 'string') throw new AppError('invalid', 'Send the file in a form field called "file".');
   if (file.size > max) throw tooBig(max);

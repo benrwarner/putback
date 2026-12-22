@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { accountFrom, authenticate, cleanEmail, createLink, createToken, dropLink, LINK_MINUTES, noCookie, peekLink, revokeToken, signOut, signOutEverywhere, tokens, useLink } from './auth';
 import { startCheckout } from './checkout';
+import { authorize, metadata, register, returnTo, token as oauthToken } from './oauth';
 import { canSignIn, closed, isPlan, PLANS, type Env, type Plan } from './config';
 import { accountBody, confirmBody, page, plansBody, signInBody, tokenBody } from './pages';
 import { store } from './store';
@@ -21,6 +22,14 @@ export async function handle(req: Request, env: Env, stripe?: Stripe): Promise<R
   if (route === 'GET /api/me') {
     const who = await authenticate(env.DB, req);
     return Response.json(who ?? { error: 'unknown token' }, { status: who ? 200 : 401, headers: { 'cache-control': 'no-store' } });
+  }
+
+  // Apps call these from their own servers, so they come before the check on where a form was sent from. None reads a cookie.
+  if (canSignIn(env)) {
+    if (route === 'GET /.well-known/oauth-authorization-server') return metadata(url.origin);
+    if (route === 'POST /oauth/register') return register(env, req);
+    if (route === 'POST /oauth/token') return oauthToken(env, req);
+    if (req.method === 'OPTIONS' && url.pathname.startsWith('/oauth/')) return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST' } });
   }
 
   if (req.method === 'POST' && req.headers.get('origin') !== url.origin) return new Response('wrong origin', { status: 403 });
@@ -58,7 +67,10 @@ export async function handle(req: Request, env: Env, stripe?: Stripe): Promise<R
       const cookie = await useLink(env.DB, token);
       if (cookie) {
         await signOut(env.DB, req);
-        return see(`${url.origin}/account`, cookie);
+        const next = returnTo(req);
+        const res = see(`${url.origin}${next?.path ?? '/account'}`, cookie);
+        if (next) res.headers.append('set-cookie', next.clear);
+        return res;
       }
     }
     return page('Link expired', '<p>It was already used or is too old. <a href="/signin">Get a new one</a></p>', 400);
@@ -67,6 +79,8 @@ export async function handle(req: Request, env: Env, stripe?: Stripe): Promise<R
   const account = await accountFrom(env.DB, req);
   const signIn = () => see(`${url.origin}/signin`);
   const db = store(env.DB);
+
+  if (url.pathname === '/oauth/authorize' && (req.method === 'GET' || req.method === 'POST') && canSignIn(env)) return authorize(env, req, account);
 
   if (route === 'GET /account') {
     if (!account) return signIn();

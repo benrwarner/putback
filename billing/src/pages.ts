@@ -38,6 +38,11 @@ export const signInBody = `<p>We email you a link. There is no password.</p>
 export const confirmBody = (email: string, token: string) =>
   `<p>Sign in as <b>${esc(email)}</b>?</p><form method="post" action="/signin/verify"><input type="hidden" name="token" value="${esc(token)}"><button>Sign in</button></form>`;
 
+export const consentBody = (app: string, email: string, host: string, local: boolean, fields: Record<string, string>) =>
+  `<p>Let <b>${esc(app)}</b> see and change your putback inventory?</p>
+<p>Signed in as ${esc(email)}. You will be sent back to <b>${esc(host)}</b>.</p>${local ? '<p>That is a program on this computer. Only allow it if you just started this yourself.</p>' : ''}
+<form method="post" action="/oauth/authorize">${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('')}<button name="allow" value="yes">Allow</button> <button name="allow" value="no">Don’t allow</button></form>`;
+
 export const tokenBody = (name: string, token: string) =>
   `<p>Copy the token for <b>${esc(name)}</b> now. It is not shown again.</p><p><code>${esc(token)}</code></p><p><a href="/account">Your account</a></p>`;
 
@@ -50,7 +55,7 @@ export function accountBody(account: Account, subs: Subscription[], tokens: Toke
   const elsewhere = loginUrl ? `<p><a href="${esc(loginUrl)}">Sign in to billing with your email</a></p>` : '';
   const keys = tokens.map((t) => `<section><h2>${esc(t.name)}</h2><p>Made ${esc(day(t.created_at / 1000))}. ${t.last_used_at ? `Last used ${esc(day(t.last_used_at / 1000))}.` : 'Never used.'}</p>${button('/tokens/revoke', 'Revoke', t.id)}</section>`).join('');
   return `<p>Signed in as ${esc(account.email)}.</p>${list}${manage}${elsewhere}
-<h2>Access tokens</h2><p>For your own putback and your agent to reach this account.</p>${keys}
+<h2>Access tokens</h2><p>For your own putback and your agent to reach this account. Apps you connected are listed here too.</p>${keys}
 <form method="post" action="/tokens"><input name="name" maxlength="60" placeholder="Name, such as Workshop" aria-label="Token name"><button>New token</button></form>
 <h2>Sign out</h2>${button('/signout', 'Sign out')}<br>${button('/signout/everywhere', 'Sign out everywhere')}`;
 }

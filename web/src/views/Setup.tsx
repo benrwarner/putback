@@ -72,7 +72,7 @@ export function FirstRun() {
 const TABS: { id: string; label: string; view(c: Ctl): ReactNode }[] = [
   { id: '', label: 'General', view: (c) => <General {...c} /> },
   { id: 'features', label: 'Features', view: (c) => <FeatureTab {...c} /> },
-  { id: 'storage', label: 'Storage', view: (c) => <><Place kind="store" ctl={c} /><Place kind="files" ctl={c} /></> },
+  { id: 'storage', label: 'Storage', view: (c) => <><Cloud {...c} />{!c.info.config.cloud && <><Place kind="store" ctl={c} /><Place kind="files" ctl={c} /></>}</> },
   { id: 'catalogs', label: 'Part lookup', view: (c) => <Catalogs {...c} /> },
   { id: 'apps', label: 'Connected apps', view: (c) => <Connections {...c} /> },
   { id: 'data', label: 'Import and backup', view: (c) => <DataTab {...c} /> },
@@ -91,6 +91,30 @@ export function Setup({ tab }: { tab: string }) {
         {info && at.view({ info, load, save, locked: isLocked(info) })}
       </div>
     </div>
+  );
+}
+
+function Cloud({ info, locked, load }: Ctl) {
+  const { reload, reloadApp } = useData();
+  const { busy, run } = useTry();
+  const [url, setUrl] = useState('');
+  const [token, setToken] = useState('');
+  const on = info.config.cloud;
+  const after = async (change: () => Promise<unknown>, done: string) => { if (await run(change, done)) await Promise.all([load(), reload(), reloadApp()]); };
+  return (
+    <section className="set">
+      <h2>putback cloud</h2>
+      {on ? <>
+        <p>Your inventory is at {on.url}. A copy is kept here for when the internet is down.</p>
+        <p>Disconnecting shows what was stored here before you connected. Download a backup first if you want to bring the cloud inventory home.</p>
+        {!locked('cloud') && <div className="row"><Busy on={busy} className="btn" onClick={() => after(api.disconnectCloud, 'Disconnected')}>Disconnect</Busy></div>}
+      </> : <>
+        <p>Use an inventory kept in putback cloud. What is stored here now stays here, untouched.</p>
+        <Text label="Cloud address" value={url} onChange={setUrl} />
+        <Text label="Access token" type="password" autoComplete="off" value={token} onChange={setToken} help="Made on your putback account page. It starts with pbk_." />
+        <div className="row"><Busy on={busy} className="btn btn-main" disabled={!url || !token || locked('cloud')} onClick={() => after(() => api.connectCloud({ url, token }), 'Connected to putback cloud')}>Connect</Busy></div>
+      </>}
+    </section>
   );
 }
 

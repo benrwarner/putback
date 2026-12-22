@@ -81,6 +81,7 @@ function Shell({ loaded }: { loaded: boolean }) {
         </>}
       </header>
       {!online && <p className="offline" role="alert">putback is not answering. This is the last stock it knew. Trying again on its own.</p>}
+      {online && app.cloud && !app.cloud.online && <p className="offline" role="alert">No link to putback cloud. This is the last stock it knew, and it can’t be changed until the link is back.</p>}
       <main>
         {!loaded ? null
           : path === '/' ? <Wall />

@@ -18,6 +18,8 @@ Start with `src/core/types.ts`, `adapters.ts`, `service.ts` and `features.ts`: e
 ## Config
 `$PUTBACK_DATA_DIR/config.json` (default ./data; mode 0600), written by the setup screen, env wins:
 `PUTBACK_DATA_DIR, PUTBACK_PORT (8480), PUTBACK_HOST (0.0.0.0), PUTBACK_TOKEN, PUTBACK_PUBLIC_URL, PUTBACK_NAME, PUTBACK_PRESET (light|balanced|full), PUTBACK_FEATURES (e.g. "+models3d,-photos"), PUTBACK_STORAGE + PUTBACK_STORAGE_<OPTION_KEY upper snake>, PUTBACK_DATABASE_URL (shorthand; picks adapter from scheme postgres:, mysql:, libsql:, file:), PUTBACK_FILES + PUTBACK_FILES_<KEY>, PUTBACK_CATALOG_<ID>_<KEY>`. Any var also accepts a `_FILE` suffix (Docker/K8s secrets).
+
+**Cloud mode** (`PUTBACK_CLOUD_URL` + `PUTBACK_CLOUD_TOKEN`, or connect in setup): the inventory lives in putback cloud ([cloud/](../cloud)). Changes, lookups that add parts and `/mcp` are forwarded there. A full copy in `cloud-copy.db` is refreshed when the cloud says something changed, and serves reads, connected apps and backups, read-only, when the link is down. The configured storage is not touched. Import and sample data are not available yet.
 ```ts
 interface AppConfig { setupDone: boolean; name: string; features: Features;
   storage: {adapter: string; options: Options}; files: {adapter: string; options: Options};

@@ -10,6 +10,7 @@ The hosted add-ons don't exist yet, so **don't open checkout to the public until
 - `/` shows the plan. Subscribing needs a signed-in account and redirects to Stripe-hosted Checkout.
 - `/account` shows the subscription, opens Stripe's customer portal and manages access tokens.
 - `GET /api/me` with `Authorization: Bearer pbk_...` says which account a token belongs to and whether it has paid. The hosted services will use `authenticate()` in `src/auth.ts`.
+- `/oauth/authorize`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-authorization-server` let apps such as claude.ai connect by signing in (`src/oauth.ts`). `CLOUD_URLS` lists the cloud addresses they may ask for.
 - Only hashes of links, sessions and tokens are saved. Sign-in emails are limited per address, per network and per day (`LIMITS` in `src/auth.ts`).
 - `/webhook` keeps the database in step with Stripe. It reads each subscription from Stripe again rather than trusting the event.
 

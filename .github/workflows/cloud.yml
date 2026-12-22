@@ -1,0 +1,16 @@
+name: Test cloud
+on:
+  push: { branches: [main], paths: ["cloud/**", "src/**", "billing/**"] }
+  pull_request: { paths: ["cloud/**", "src/**", "billing/**"] }
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: cloud } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: "**/package-lock.json" }
+      - run: npm ci
+        working-directory: .
+      - run: npm ci && npm run typecheck && npm test

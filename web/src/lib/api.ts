@@ -7,12 +7,13 @@ import type {
 
 export type { CatalogPart, ImportRow, OptionField, Options, CostReport, FeatureId, FeatureInfo, Features, PresetId };
 
-export interface AppInfo { name: string; version: string; setupDone: boolean; authRequired: boolean; authed: boolean; features: Features; publicUrl: string }
+export interface AppInfo { name: string; version: string; setupDone: boolean; authRequired: boolean; authed: boolean; features: Features; publicUrl: string; cloud?: { online: boolean } }
 /** An adapter as the browser sees it: the definition without its code. */
 export type Adapter = Pick<ConnectionDef, 'id' | 'label' | 'description' | 'runs' | 'options'>;
 export interface ConnectionConfig { id: string; adapter: string; label: string; enabled: boolean; options: Options }
 export interface AppConfig {
   setupDone: boolean; name: string; features: Features;
+  cloud: { url: string; online: boolean } | null;
   storage: { adapter: string; options: Options }; files: { adapter: string; options: Options };
   catalogs: Record<string, { enabled: boolean; options: Options }>; connections: ConnectionConfig[];
 }
@@ -94,6 +95,8 @@ export const api = {
   setup: () => get<SetupInfo>('/setup'),
   saveSetup: (p: SetupPatch) => call<SetupInfo>('PUT', '/setup', p),
   testAdapter: (b: { kind: 'store' | 'files' | 'connection' | 'catalog' | 'importer'; adapter: string; options: Options; id?: string }) => post<{ ok: boolean; message: string }>('/setup/test', b),
+  connectCloud: (b: { url: string; token: string }) => post<unknown>('/setup/cloud', b),
+  disconnectCloud: () => call<unknown>('DELETE', '/setup/cloud'),
   switchStorage: (b: { adapter: string; options: Options; copy: boolean; overwrite?: boolean }) => post<unknown>('/setup/storage', b),
   switchFiles: (b: { adapter: string; options: Options; copy: boolean }) => post<unknown>('/setup/files', b),
   library: () => get<LibraryInfo>('/library'),

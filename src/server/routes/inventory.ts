@@ -3,7 +3,7 @@ import type { AppEnv } from '../app.js';
 import type { Runtime } from '../runtime.js';
 import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, shipment, shipmentUndo, tidy } from '../schemas.js';
 
-export function inventoryRoutes(api: Hono<AppEnv>, rt: Runtime) {
+export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'removeFiles'>) {
   const s = rt.service;
   api.get('/summary', async (c) => c.json(await s.summary()));
   api.get('/facets', async (c) => c.json(await s.facets()));
