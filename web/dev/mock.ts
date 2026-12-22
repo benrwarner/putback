@@ -102,6 +102,11 @@ export async function startMock(o: MockOptions) {
   app.delete(`${A}/parts/:id/model`, async (c) => c.json((await service.setFile(id(c), { model: null })).part));
   app.post(`${A}/parts/:id/model/find`, async (c) => c.json({ part: await service.getPart(id(c)), found: false, message: 'No 3D model was found for this part. You can still see its typical shape.' }));
   app.get(`${A}/files/*`, (c) => { const b = blobs.get(c.req.path.slice(`${A}/files/`.length)); return b ? new Response(b.data as BodyInit, { headers: { 'Content-Type': b.type } }) : c.body(null, 404); });
+  app.get(`${A}/map`, async (c) => c.json({ units: await service.mapUnits() }));
+  app.post(`${A}/map/units`, async (c) => c.json(await service.createMapUnit(await c.req.json()), 201));
+  app.patch(`${A}/map/units/:id`, async (c) => c.json(await service.updateMapUnit(id(c), await c.req.json())));
+  app.delete(`${A}/map/units/:id`, async (c) => { await service.deleteMapUnit(id(c)); return c.body(null, 204); });
+  app.put(`${A}/map/units/:id/image`, async (c) => c.json((await service.setMapImage(id(c), await put(c))).unit));
   app.get(`${A}/projects`, async (c) => c.json({ projects: await service.listProjects() }));
   app.post(`${A}/projects`, async (c) => c.json(await service.createProject(await c.req.json()), 201));
   app.get(`${A}/projects/:id`, async (c) => c.json(await service.getProject(id(c))));

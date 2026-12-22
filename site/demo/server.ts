@@ -62,6 +62,12 @@ async function answer(method: string, url: URL, body: any): Promise<unknown> {
     if (act === 'model' && more === 'find') return { part: await service.getPart(id), found: false, message: 'The demo does not download models, so this is the typical shape.' };
     return notHere('Adding files');
   }
+  if (root === 'map') {
+    if (!id) return { units: await service.mapUnits() };
+    if (more) return notHere('Adding files');
+    if (!act) return service.createMapUnit(body);
+    return method === 'PATCH' ? service.updateMapUnit(act, body) : void await service.deleteMapUnit(act);
+  }
   if (root === 'shipments') {
     if (id !== 'undo') return service.receive(body.lines, who, body.existing);
     const { orphans: _o, ...r } = await service.undoReceive(body.received, who);

@@ -4,7 +4,7 @@ import type { AppEnv } from '../app.js';
 import { MAX_IMAGE, MAX_MODEL, checkImage, checkModel, modelFormat, readUpload, typeOf, validKey } from '../files.js';
 import type { Runtime } from '../runtime.js';
 
-export function fileRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'feature' | 'storeFile' | 'removeFiles' | 'findModel' | 'files'>) {
+export function fileRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'feature' | 'storeFile' | 'storeMapImage' | 'removeFiles' | 'findModel' | 'files'>) {
   api.put('/parts/:id/image', async (c) => {
     rt.feature('photos');
     const id = c.req.param('id');
@@ -17,6 +17,14 @@ export function fileRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'fea
     const r = await rt.service.setFile(c.req.param('id'), { imageKey: null });
     await rt.removeFiles(r.orphan);
     return c.json(r.part);
+  });
+  // A photo of a unit on the shop map
+  api.put('/map/units/:id/image', async (c) => {
+    rt.feature('photos');
+    const id = c.req.param('id');
+    if (!(await rt.service.mapUnits()).some((u) => u.id === id)) throw new AppError('not_found', 'That part of the map is gone.');
+    const f = await readUpload(c.req.raw, MAX_IMAGE);
+    return c.json(await rt.storeMapImage(checkImage(f.data, f.type), f.data, id));
   });
   api.put('/parts/:id/model', async (c) => {
     rt.feature('models3d');

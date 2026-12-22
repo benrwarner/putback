@@ -1,4 +1,4 @@
-import type { Allocation, AppEvent, Category, Movement, ModelRef, Part, Project, Reservation, Spec } from './types.js';
+import type { Allocation, AppEvent, Category, Movement, MapUnit, ModelRef, Part, Project, Reservation, Spec } from './types.js';
 
 /** Describes one setting so the UI can draw the form and env vars / config can be validated generically. */
 export interface OptionField {
@@ -46,6 +46,9 @@ export interface StoreTx {
   listReservations(f?: { partId?: string; projectId?: string }): Promise<Reservation[]>;
   putReservation(r: Reservation): Promise<void>;
   deleteReservation(id: string): Promise<void>;
+  listMapUnits(): Promise<MapUnit[]>;
+  putMapUnit(u: MapUnit): Promise<void>;
+  deleteMapUnit(id: string): Promise<void>;
   addMovement(m: Movement): Promise<void>;
   /** newest first */
   listMovements(f?: { partId?: string; projectId?: string; limit?: number }): Promise<Movement[]>;

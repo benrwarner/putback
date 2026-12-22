@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { findSpot, spotWords } from '../core/map.js';
 import type { PartPatch, PartView } from '../core/types.js';
 import { matchesWords, nearest, tokens } from './match.js';
 import { NeedsAnswer, resolvePart, resolveProject, searchablePart } from './resolve.js';
 import type { Tools } from './server.js';
-import { categoryIn, count, line, list, message, moveLine, moveOut, partDetailOut, partOut, places, toMove, toPart, toPartDetail, toReservedFor, toUsedIn, usedInOut, where } from './shapes.js';
+import { categoryIn, count, line, list, message, moveLine, moveOut, onMap, partDetailOut, partOut, places, toMove, toPart, toPartDetail, toReservedFor, toUsedIn, usedInOut, where } from './shapes.js';
 import { inDrawer, partRef } from './tools-stock.js';
 
 /** People and agents write "shelf 2" where the field wants "2". */
@@ -65,7 +66,8 @@ export function partTools(t: Tools) {
     if (!rows.length) return { message: a.status === 'low_or_out' || a.status === 'low' ? 'Nothing is running low.' : a.status === 'out' ? 'Nothing is out of stock.' : 'No parts there.', total: 0, parts: [] };
     const shown = rows.slice(0, a.limit);
     const usedIn = new Map(await Promise.all(shown.filter((p) => p.inUse > 0).map(async (p) => [p.id, toUsedIn(await service.getPart(p.id))] as const)));
-    const text = shown.map((p) => line(p) + (usedIn.has(p.id) ? ` (${places(usedIn.get(p.id)!)})` : '')).join('\n');
+    const units = await service.mapUnits();
+    const text = shown.map((p) => line(p) + onMap(units, p) + (usedIn.has(p.id) ? ` (${places(usedIn.get(p.id)!)})` : '')).join('\n');
     const head = rows.length === 1 ? '1 part:' : `${rows.length} parts${rows.length > shown.length ? `, first ${shown.length}` : ''}:`;
     return { message: `${head}\n${text}`, total: rows.length, parts: shown.map((p) => ({ ...toPart(p), usedIn: usedIn.get(p.id) ?? [] })) };
   }));
@@ -78,9 +80,10 @@ export function partTools(t: Tools) {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, (a) => t.run(async () => {
     const p = await service.getPart((await resolvePart(service, a.part)).id);
-    const d = toPartDetail(p);
+    const d = toPartDetail(p), map = findSpot(await service.mapUnits(), p);
     const rows = [
       `${p.name}: ${p.quantity} owned, ${p.available} available${where(p) ? ` in ${where(p)}` : ', no location set'}.${p.status === 'low' ? ' Running low.' : ''}`,
+      map && `On the shop map: ${spotWords(map)}.`,
       d.usedIn.length && `In use: ${places(d.usedIn)}.`,
       p.reserved > 0 && `Reserved, still in the drawer: ${places(toReservedFor(p))}.`,
       [d.value, p.manufacturer, p.partNumber].filter(Boolean).join(', '),

@@ -19,7 +19,7 @@ export interface Counts { parts: number; projects: number; files: number }
 const CLOUD_RESTORE = BIG / 4;
 
 const counts = (s: Snapshot): Counts => ({ parts: s.parts.length, projects: s.projects.length, files: fileKeys(s).length });
-const empty = (s: Snapshot) => !s.parts.length && !s.projects.length && !s.movements.length;
+const empty = (s: Snapshot) => !s.parts.length && !s.projects.length && !s.movements.length && !s.mapUnits?.length;
 
 async function cloud(rt: Runtime, to: Target) {
   const { cloudAddress } = await rt.load('cloud');

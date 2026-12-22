@@ -1,4 +1,4 @@
-import { IconFolders, IconLayoutGrid, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
+import { IconFolders, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
 import { Toasts } from './components/Toasts';
@@ -12,6 +12,7 @@ import { Project, Projects } from './views/Projects';
 import { FirstRun, Setup } from './views/Setup';
 import { Wall } from './views/Wall';
 
+const ShopMap = lazy(async () => ({ default: (await import('./views/ShopMap')).ShopMap }));
 const Receive = lazy(async () => ({ default: (await import('./views/Receive')).Receive }));
 
 export function App() {
@@ -47,7 +48,7 @@ function Login({ name, onDone }: { name: string; onDone(): Promise<void> }) {
   );
 }
 
-const NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/projects', label: 'Projects', Icon: IconFolders }] as const;
+const NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find', label: 'Find', Icon: IconSearch }, { to: '/map', label: 'Map', Icon: IconMap2 }, { to: '/projects', label: 'Projects', Icon: IconFolders }] as const;
 
 function Shell({ loaded }: { loaded: boolean }) {
   const { app, online } = useData();
@@ -86,6 +87,7 @@ function Shell({ loaded }: { loaded: boolean }) {
         {!loaded ? null
           : path === '/' ? <Wall />
           : path === '/find' ? <Find />
+          : path === '/map' ? <Suspense fallback={null}><ShopMap /></Suspense>
           : id ? <Project key={id} id={id} />
           : path === '/projects' ? <Projects />
           : path.startsWith('/setup') ? <Setup tab={path.split('/')[2] ?? ''} />

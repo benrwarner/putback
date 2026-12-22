@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { CATEGORIES, type Movement, type PartDetail, type PartView, type ProjectDetail } from '../core/types.js';
+import { findSpot, spotWords } from '../core/map.js';
+import { CATEGORIES, type MapUnit, type Movement, type PartDetail, type PartView, type ProjectDetail } from '../core/types.js';
 
 /* What tools return. Every result starts with `message`, the sentence an agent can pass on as it is:
    some clients show the model only the text, others only the structured content. */
@@ -21,6 +22,11 @@ export const projectOut = z.object({ id: z.string(), name: z.string(), descripti
 
 export function where(p: { shelf: string; bucket: string }): string {
   return [p.shelf && `shelf ${p.shelf}`, p.bucket && `bucket ${p.bucket}`].filter(Boolean).join(', ');
+}
+/** " (on the map: Garage rack, second from the top)", or "" when the shelf is not drawn */
+export function onMap(units: MapUnit[], p: { shelf: string; bucket: string }): string {
+  const f = findSpot(units, p);
+  return f ? ` (on the map: ${spotWords(f)})` : '';
 }
 export function toPart(p: PartView): z.infer<typeof partOut> {
   return {

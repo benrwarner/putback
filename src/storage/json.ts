@@ -123,7 +123,7 @@ export class JsonStore extends MemoryStore {
 
   protected override async commit(s: MemoryState) {
     // Movements are kept oldest first, so new ones are added at the end and a diff stays short
-    const text = `${JSON.stringify({ format: 'putback', version: 1, parts: [...s.parts.values()], projects: [...s.projects.values()], allocations: [...s.allocations.values()], reservations: [...s.reservations.values()], movements: s.movements }, null, 2)}\n`;
+    const text = `${JSON.stringify({ format: 'putback', version: 1, parts: [...s.parts.values()], projects: [...s.projects.values()], allocations: [...s.allocations.values()], reservations: [...s.reservations.values()], movements: s.movements, ...(s.mapUnits.size && { mapUnits: [...s.mapUnits.values()] }) }, null, 2)}\n`;
     const tmp = join(dirname(this.path), `.${basename(this.path)}.${process.pid}.tmp`);
     try {
       await this.lock.check();
@@ -153,7 +153,7 @@ function parse(text: string, path: string): MemoryState {
     return v as (T & { id: string })[];
   };
   const map = <T>(k: string) => new Map(list<T>(k).map((x) => [x.id, x as T]));
-  return { parts: map('parts'), projects: map('projects'), allocations: map('allocations'), reservations: d.reservations === undefined ? new Map() : map('reservations'), movements: list('movements') } as MemoryState;
+  return { parts: map('parts'), projects: map('projects'), allocations: map('allocations'), reservations: d.reservations === undefined ? new Map() : map('reservations'), movements: list('movements'), mapUnits: d.mapUnits === undefined ? new Map() : map('mapUnits') } as MemoryState;
 }
 
 export const json: StoreDef = {
