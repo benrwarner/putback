@@ -51,13 +51,26 @@ function described(id: string, v: unknown): Client | null {
   return { id, name: (typeof d.client_name === 'string' && d.client_name.trim().slice(0, 60)) || 'An app', redirects: uris as string[] };
 }
 
+/** The body, or '' once it passes the limit: the rest is never read. */
+async function upTo(r: Response, max: number) {
+  const reader = r.body?.getReader(), decode = new TextDecoder();
+  let text = '', size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) return text + decode.decode();
+    if ((size += value.length) > max) { await reader.cancel(); return ''; }
+    text += decode.decode(value, { stream: true });
+  }
+  return '';
+}
+
 async function clientOf(env: Env, id: string, get: typeof fetch): Promise<Client | null> {
   if (id.startsWith('https://')) {
     if (id.length > 500 || !address(id)) return null;
     try {
       const r = await get(id, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { accept: 'application/json' } });
-      const text = r.ok && Number(r.headers.get('content-length') ?? 0) <= 20_000 ? await r.text() : '';
-      if (!text || text.length > 20_000) return null;
+      const text = r.ok ? await upTo(r, 20_000) : '';
+      if (!text) return null;
       const doc = JSON.parse(text) as { client_id?: unknown };
       return doc.client_id === id ? described(id, doc) : null;
     } catch { return null; }

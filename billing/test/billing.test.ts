@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { handle } from '../src/app';
+import { authorize } from '../src/oauth';
 import type { Env } from '../src/config';
 
 const ORIGIN = 'https://billing.test';
@@ -366,6 +367,15 @@ describe('apps that sign in with OAuth', () => {
     const no = await post('/oauth/authorize', { ...ask(client), allow: 'no' }, cookie);
     expect(no.headers.get('location')).toContain('error=access_denied');
     expect((await call('/oauth/register', { method: 'POST', body: JSON.stringify({ redirect_uris: ['http://evil.test/cb'] }) })).status).toBe(400);
+  });
+
+  it('reads an app that describes itself, but not an oversized description', async () => {
+    const id = 'https://app.test/client.json', cookie = await signIn();
+    const path = `/oauth/authorize?${new URLSearchParams(ask(id))}`;
+    const open = async (extra: string) => authorize(env, new Request(ORIGIN + path, { headers: { cookie } }), { id: 'a', email: 'a@example.com', customer_id: null },
+      (async () => new Response(JSON.stringify({ client_id: id, client_name: 'Described', redirect_uris: [callback], extra }))) as typeof fetch);
+    expect(await (await open('')).text()).toContain('Described');
+    expect((await open('x'.repeat(30_000))).status).toBe(400);
   });
 
   it('lets a program on this machine use any port', async () => {
