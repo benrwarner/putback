@@ -100,6 +100,19 @@ a { color: inherit; text-underline-offset: .18em; }
 .note-line { background: var(--cabinet); font-weight: 550; line-height: 1.45; }
 .way .command + .row, .way .note-line + .row { margin-top: 0; }
 
+/* the agent plans, and holds what it will need */
+.plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 6vw; align-items: center; padding: clamp(64px, 11vh, 120px) var(--pad); background: var(--night); color: var(--front); }
+.plan-text { display: grid; gap: 18px; justify-items: start; }
+.plan-text p { max-width: 46ch; color: #A9C0CB; }
+.plan-text .soon { padding: 3px 12px; border-radius: 3px; background: var(--tape); color: var(--ink); font-size: .9rem; font-weight: 750; }
+.plan-text .today { padding-top: 16px; border-top: 2px solid #3C5663; font-size: 1rem; }
+.plan-sheet { display: grid; gap: 16px; padding: clamp(18px, 2.4vw, 30px); border: 1.5px solid #3C5663; border-radius: 8px; background: #0C222D; }
+.plan-sheet .ask { font-size: 1.35rem; font-weight: 750; line-height: 1.3; }
+.plan-sheet li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 12px 0; border-top: 1.5px solid #274350; }
+.plan-sheet li b { font-weight: 800; }
+.plan-sheet li em { color: #8FC7EA; font-size: .9rem; font-style: normal; font-weight: 700; }
+.plan-sheet li.is-missing em { color: var(--tape); }
+
 /* three things */
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .card { display: grid; align-content: start; gap: 10px; }
@@ -144,7 +157,7 @@ footer nav { display: grid; gap: 10px; }
   .note b { font-size: 1.1rem; }
   .leads { display: none; }
   .agent { margin-top: 16px; }
-  .two, .three { grid-template-columns: minmax(0, 1fr); }
+  .two, .three, .plan { grid-template-columns: minmax(0, 1fr); }
   .three { gap: 40px; }
   .demo-head { grid-template-columns: 1fr; }
   footer { grid-template-columns: 1fr; }
