@@ -39,7 +39,7 @@ STRIPE_SECRET_KEY=... npm run stripe:setup -- --price 500 --webhook https://<wor
 npx wrangler secret put STRIPE_WEBHOOK_SECRET                 # printed by the line above
 ```
 
-To send sign-in links, onboard a domain in Cloudflare under Email Service, Email Sending, and set `EMAIL_FROM` to an address on it. Sending to anyone but your own verified addresses needs the Workers Paid plan.
+To send sign-in links, onboard the domain of `EMAIL_FROM` in Cloudflare under Email Service, Email Sending. A subdomain keeps its mail records apart from your own mail. Sending to anyone but your own verified addresses needs the Workers Paid plan.
 
 Put the printed price and portal values under `vars` in `wrangler.jsonc` and deploy again.
 
