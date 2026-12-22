@@ -117,7 +117,7 @@ export class Inventory extends DurableObject<Env> {
       await next();
       if (c.res.status !== 101 && !c.req.path.startsWith('/api/v1/files/')) c.res.headers.set('Cache-Control', 'no-store');
     });
-    api.get('/app', (c) => c.json({ name: NAME, setupDone: true, authRequired: true, authed: true, features: FEATURES, writable: c.req.header(ENTITLED) === '1' }));
+    api.get('/app', (c) => c.json({ name: NAME, hosted: true, setupDone: true, authRequired: true, authed: true, features: FEATURES, writable: c.req.header(ENTITLED) === '1' }));
     api.get('/live', (c) => {
       if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') throw new AppError('invalid', 'Open this address as a WebSocket.');
       if (this.ctx.getWebSockets().length >= 20) throw new AppError('unavailable', 'Too many walls are connected to this account.');

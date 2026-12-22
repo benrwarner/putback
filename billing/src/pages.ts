@@ -24,7 +24,7 @@ export const plansBody = (prices: Record<Plan, string>) =>
 <form method="post" action="/checkout"><input type="hidden" name="plan" value="${p}"><button>Subscribe</button></form></section>`).join('') +
   `<p><a href="/account">Your account</a></p>`;
 
-function line(s: Subscription) {
+export function line(s: Subscription) {
   if (ENDED.includes(s.status)) return 'Ended.';
   if (s.ends_at) return `Cancelled. Stays on until ${day(s.ends_at)}.`;
   if (s.status === 'past_due') return 'The last payment failed. Update your card to keep this on.';
