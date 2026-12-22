@@ -20,6 +20,8 @@ Every request needs `Authorization: Bearer <token>` with a token from the accoun
 
 A self-hosted putback connects under Setup, Storage, with the address and a token.
 
+In claude.ai, add a custom connector with `https://<worker address>/mcp`. You are sent to the account page to sign in and allow it.
+
 To connect Claude Code:
 
 ```sh
@@ -29,7 +31,6 @@ claude mcp add --transport http putback https://<worker address>/mcp --header "A
 ## Not here yet
 
 - Import and sample data for a putback connected to the cloud.
-- OAuth sign-in, which claude.ai connectors need.
 - An uptime check and alerts.
 
 ## Work on it
@@ -43,13 +44,11 @@ npm run typecheck && npm test
 
 ## Deploy
 
-`wrangler deploy --env test` makes a separate copy with its own database and bucket. Create them once, put the database id in `wrangler.jsonc`, then apply the account tables:
+`wrangler deploy --env test` makes a separate copy with its own bucket and inventories. It reads accounts from the sandbox billing database, so make a token on that account page to use it. Create the bucket once:
 
 ```sh
-npx wrangler d1 create putback-cloud-test
 npx wrangler r2 bucket create putback-cloud-test
-npx wrangler d1 migrations apply DB --env test --remote
 npx wrangler deploy --env test
 ```
 
-The real one (`wrangler deploy`) uses the billing database and a bucket called `putback-cloud`.
+The real one (`wrangler deploy`) uses a bucket called `putback-cloud`. Before going live, give the test copy a database of its own.

@@ -8,12 +8,15 @@ const fail = (status: number, code: string, message: string, headers?: Record<st
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const { pathname } = new URL(req.url);
+    const { pathname, origin } = new URL(req.url);
+    // How an app such as claude.ai finds out where to send the person to sign in
+    const about = '/.well-known/oauth-protected-resource';
+    if (env.AUTH_URL && (pathname === about || pathname === `${about}/mcp`)) return Response.json({ resource: `${origin}/mcp`, authorization_servers: [env.AUTH_URL], bearer_methods_supported: ['header'] }, { headers: { 'access-control-allow-origin': '*' } });
     if (pathname === '/healthz') return Response.json({ ok: true });
     if (pathname !== '/mcp' && !pathname.startsWith('/api/v1/')) return fail(404, 'not_found', 'There is nothing here.');
     try {
       const who = await authenticate(env.DB, req);
-      if (!who) return fail(401, 'unauthorized', 'Send an access token from your putback account as "Authorization: Bearer <token>".', { 'www-authenticate': 'Bearer' });
+      if (!who) return fail(401, 'unauthorized', 'Send an access token from your putback account as "Authorization: Bearer <token>".', { 'www-authenticate': env.AUTH_URL ? `Bearer resource_metadata="${origin}${about}/mcp"` : 'Bearer' });
       if (env.LIMITER && !(await env.LIMITER.limit({ key: who.account })).success) return fail(429, 'unavailable', 'Too many requests. Wait a minute and try again.', { 'retry-after': '60' });
 
       const headers = new Headers(req.headers);

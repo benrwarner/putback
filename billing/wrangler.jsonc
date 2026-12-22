@@ -7,5 +7,5 @@
   // Sends the sign-in links. The From address must be on a domain onboarded to Cloudflare Email Sending.
   "send_email": [{ "name": "EMAIL" }],
   // Not secret. These are the sandbox values; replace them from `npm run stripe:setup` before going live. Sign-in stays closed while EMAIL_FROM is empty, and checkout while PRICE_CLOUD is.
-  "vars": { "EMAIL_FROM": "sign-in@putback.ben-warner.dev", "PRICE_CLOUD": "price_1UpLSBGRfloTfxDyfShggUB7", "PORTAL_CONFIG_ID": "bpc_1UpLOnGRfloTfxDyY5ODbab8", "PORTAL_LOGIN_URL": "https://billing.stripe.com/p/login/test_9B600j1Ogc0z7qh38QdQQ00", "ALLOW_LIVE": "false" }
+  "vars": { "EMAIL_FROM": "sign-in@putback.ben-warner.dev", "PRICE_CLOUD": "price_1UpLSBGRfloTfxDyfShggUB7", "PORTAL_CONFIG_ID": "bpc_1UpLOnGRfloTfxDyY5ODbab8", "PORTAL_LOGIN_URL": "https://billing.stripe.com/p/login/test_9B600j1Ogc0z7qh38QdQQ00", "ALLOW_LIVE": "false", "CLOUD_URLS": "https://putback-cloud-test.neb-938.workers.dev" }
 }
