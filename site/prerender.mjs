@@ -6,7 +6,7 @@ const font = readdirSync('dist/assets').find((f) => /^archivo-latin-(?!ext).*-no
 if (!font) throw new Error('The page font is missing from dist/assets');
 html = html.replace('</title>', `</title>\n    <link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`);
 // Share previews need a full address. Set SITE_URL in the build to use another one.
-const site = (process.env.SITE_URL || 'https://putback.ben-warner.dev').replace(/\/$/, '');
+const site = (process.env.SITE_URL || 'https://putback.space').replace(/\/$/, '');
 if (site) html = html.replace('content="/social.png"', `content="${site}/social.png"`).replace('</title>', `</title>\n    <link rel="canonical" href="${site}/" />\n    <meta property="og:url" content="${site}/" />`);
 writeFileSync('dist/index.html', html);
 // The demo is one page with several addresses, so a reload on any of them has to find it
