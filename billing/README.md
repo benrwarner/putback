@@ -1,4 +1,4 @@
-# putback billing
+# putback accounts and billing
 
 One optional $5 a month subscription for both hosted add-ons, cloud storage and cloud MCP access, using Stripe Billing. It is its own Cloudflare Worker with a D1 database. The self-hosted app does not import it or talk to it.
 
@@ -6,9 +6,11 @@ The hosted add-ons don't exist yet, so **don't open checkout to the public until
 
 ## How it works
 
-- `/` shows the plan.
-- Subscribing redirects to Stripe-hosted Checkout. There are no accounts or passwords: a signed cookie ties the browser to its subscriptions.
-- `/account` shows each subscription, and "Manage billing" opens Stripe's customer portal. From another device, people sign in to the portal with their email.
+- `/signin` emails a link. There are no passwords. A link works once, for 15 minutes, and a new address gets a new account.
+- `/` shows the plan. Subscribing needs a signed-in account and redirects to Stripe-hosted Checkout.
+- `/account` shows the subscription, opens Stripe's customer portal and manages access tokens.
+- `GET /api/me` with `Authorization: Bearer pbk_...` says which account a token belongs to and whether it has paid. The hosted services will use `authenticate()` in `src/auth.ts`.
+- Only hashes of links, sessions and tokens are saved. Sign-in emails are limited per address, per network and per day (`LIMITS` in `src/auth.ts`).
 - `/webhook` keeps the database in step with Stripe. It reads each subscription from Stripe again rather than trusting the event.
 
 ## Try it in a sandbox
@@ -17,14 +19,14 @@ Use keys from a [Stripe sandbox](https://docs.stripe.com/sandboxes). Never commi
 
 ```
 cd billing && npm ci
-cp .dev.vars.example .dev.vars          # add STRIPE_SECRET_KEY and SESSION_SECRET
+cp .dev.vars.example .dev.vars          # add STRIPE_SECRET_KEY
 STRIPE_SECRET_KEY=sk_test_... npm run stripe:setup -- --price 500   # prices in cents
 # copy the printed values into .dev.vars
 npm run db:local && npm run dev
 stripe listen --forward-to localhost:8787/webhook   # put its whsec_ value in .dev.vars
 ```
 
-Pay with card `4242 4242 4242 4242`, any future date and any CVC.
+Open `localhost:8787/signin`. The email with your link is not sent: `wrangler dev` prints where it saved it. Pay with card `4242 4242 4242 4242`, any future date and any CVC.
 
 ## Deploy
 
@@ -33,10 +35,11 @@ npx wrangler d1 create putback-billing                        # only for a new a
 npx wrangler d1 migrations apply putback-billing --remote
 npx wrangler deploy
 npx wrangler secret put STRIPE_SECRET_KEY
-npx wrangler secret put SESSION_SECRET                        # openssl rand -hex 32
 STRIPE_SECRET_KEY=... npm run stripe:setup -- --price 500 --webhook https://<worker address>/webhook
 npx wrangler secret put STRIPE_WEBHOOK_SECRET                 # printed by the line above
 ```
+
+To send sign-in links, onboard a domain in Cloudflare under Email Service, Email Sending, and set `EMAIL_FROM` to an address on it. Sending to anyone but your own verified addresses needs the Workers Paid plan.
 
 Put the printed price and portal values under `vars` in `wrangler.jsonc` and deploy again.
 
@@ -46,5 +49,6 @@ A live key does nothing until `ALLOW_LIVE` is `"true"`, and the setup script nee
 
 - In the Stripe Dashboard, turn on Smart Retries and the failed payment emails (Billing, Revenue recovery). Choose to cancel the subscription when all retries fail.
 - Tax is not collected. The product has a tax category, so Stripe Tax can warn you when you near a threshold. Set your head office address for that.
-- The hosted services need their own sign-in before they can serve a subscriber. `ENTITLED` in `src/store.ts` lists the statuses that should be let in.
-- Add rate limiting to `/checkout` in Cloudflare.
+- `ENTITLED` in `src/store.ts` lists the statuses the hosted services let in.
+- Accounts can't be deleted or change their email address yet. Add both, and a privacy page.
+- Add rate limiting to `/signin` and `/checkout` in Cloudflare.

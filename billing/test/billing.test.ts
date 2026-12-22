@@ -47,15 +47,24 @@ function fakeStripe() {
 }
 let fake: ReturnType<typeof fakeStripe>;
 
+const mail = {
+  sent: [] as { to: string; text: string }[],
+  fail: false,
+  binding: { send: async (m: any) => { if (mail.fail) throw new Error('no such domain'); mail.sent.push(m); return { messageId: 'm' }; } } as unknown as SendEmail,
+};
+
 beforeAll(async () => {
   proxy = await getPlatformProxy<Env>({ persist: false });
-  for (const sql of readFileSync(new URL('../migrations/0001_billing.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';'))
-    if (sql.trim()) await proxy.env.DB.prepare(sql).run();
+  for (const file of ['0001_billing.sql', '0002_accounts.sql'])
+    for (const sql of readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';'))
+      if (sql.trim()) await proxy.env.DB.prepare(sql).run();
 });
 afterAll(() => proxy.dispose());
 beforeEach(async () => {
-  for (const t of ['events', 'subscriptions', 'checkouts', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
-  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', SESSION_SECRET: 's'.repeat(32), PRICE_CLOUD: 'price_cloud' };
+  for (const t of ['events', 'subscriptions', 'checkouts', 'login_links', 'sessions', 'tokens', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
+  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRICE_CLOUD: 'price_cloud', EMAIL: mail.binding, EMAIL_FROM: 'sign-in@billing.test' };
+  mail.sent.length = 0;
+  mail.fail = false;
   fake = fakeStripe();
 });
 
@@ -63,9 +72,17 @@ const call = (path: string, init: RequestInit = {}) => handle(new Request(ORIGIN
 const post = (path: string, body: Record<string, string> = {}, cookie = '', origin = ORIGIN) =>
   call(path, { method: 'POST', headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
 const cookieOf = (r: Response) => r.headers.get('set-cookie')!.split(';')[0];
-async function subscribe(plan: string, cookie = '') {
+const linkIn = (m: { text: string }) => new URL(m.text.match(/https:\S+/)![0]);
+let people = 0;
+async function signIn(email = `person${++people}@example.com`) {
+  expect((await post('/signin', { email })).status).toBe(200);
+  const token = linkIn(mail.sent.at(-1)!).searchParams.get('token')!;
+  return cookieOf(await post('/signin/verify', { token }));
+}
+async function subscribe(plan: string, cookie?: string) {
+  cookie ??= await signIn();
   const r = await post('/checkout', { plan }, cookie);
-  return { r, cookie: cookieOf(r), session: r.headers.get('location')!.split('/').pop()! };
+  return { r, cookie, session: r.headers.get('location')!.split('/').pop()! };
 }
 let events = 0;
 async function deliver(type: string, object: unknown, id = `evt_${++events}`) {
@@ -90,10 +107,10 @@ describe('checkout', () => {
   });
   it('retries after a timeout with the same key and parameters', async () => {
     fake.break(true);
-    const failed = await post('/checkout', { plan: 'cloud' });
-    expect(failed.status).toBe(502);
+    const cookie = await signIn();
+    expect((await post('/checkout', { plan: 'cloud' }, cookie)).status).toBe(502);
     fake.break(false);
-    await subscribe('cloud', cookieOf(failed));
+    await subscribe('cloud', cookie);
     expect(fake.calls[1]).toEqual(fake.calls[0]);
   });
   it('does not sell the plan twice, and keeps the customer when someone comes back', async () => {
@@ -126,7 +143,7 @@ describe('return from Stripe', () => {
   it('records the subscription for its owner only', async () => {
     const a = await subscribe('cloud');
     fake.pay(a.session);
-    expect((await call(`/welcome?session_id=${a.session}`)).status).toBe(404);
+    expect((await call(`/welcome?session_id=${a.session}`)).headers.get('location')).toBe(`${ORIGIN}/signin`);
     const other = await subscribe('cloud');
     expect((await call(`/welcome?session_id=${a.session}`, { headers: { cookie: other.cookie } })).status).toBe(404);
     expect((await call(`/welcome?session_id=${a.session}`, { headers: { cookie: a.cookie } })).status).toBe(303);
@@ -140,7 +157,7 @@ describe('return from Stripe', () => {
     const a = await subscribe('cloud');
     fake.pay(a.session);
     await deliver('checkout.session.completed', fake.sessions.get(a.session));
-    expect(await account(a.cookie.slice(0, -4) + 'AAAA')).toContain('No subscriptions');
+    expect((await call('/account', { headers: { cookie: a.cookie.slice(0, -4) + 'AAAA' } })).headers.get('location')).toBe(`${ORIGIN}/signin`);
   });
 });
 
@@ -194,4 +211,107 @@ it('sends a subscriber to the billing portal', async () => {
   await deliver('checkout.session.completed', fake.sessions.get(a.session));
   const r = await post('/portal', {}, a.cookie);
   expect(r.headers.get('location')).toMatch(/^https:\/\/portal\.test\/cus_/);
+});
+
+describe('sign-in', () => {
+  const tokenFor = (i: number) => linkIn(mail.sent[i]!).searchParams.get('token')!;
+
+  it('emails a link that opens without being used, then works once', async () => {
+    await post('/signin', { email: '  Ada@Example.com ' });
+    expect(mail.sent[0]!.to).toBe('ada@example.com');
+    const link = linkIn(mail.sent[0]!);
+    for (let i = 0; i < 2; i++) expect(await (await call(link.pathname + link.search)).text()).toContain('ada@example.com');
+    const r = await post('/signin/verify', { token: tokenFor(0) });
+    expect(r.headers.get('set-cookie')).toMatch(/^__Host-pb=[\w-]{43}; .*HttpOnly; Secure; SameSite=Lax/);
+    expect((await post('/signin/verify', { token: tokenFor(0) })).status).toBe(400);
+    expect(await account(cookieOf(r))).toContain('Signed in as ada@example.com');
+  });
+  it('gives the same address the same account', async () => {
+    await signIn('ada@example.com');
+    await signIn('ADA@example.com');
+    expect(await rows('SELECT * FROM accounts')).toHaveLength(1);
+  });
+  it('rejects an old link and an expired session', async () => {
+    await post('/signin', { email: 'ada@example.com' });
+    await env.DB.prepare('UPDATE login_links SET expires_at = 1').run();
+    expect((await post('/signin/verify', { token: tokenFor(0) })).status).toBe(400);
+    const cookie = await signIn();
+    await env.DB.prepare('UPDATE sessions SET expires_at = 1').run();
+    expect((await call('/account', { headers: { cookie } })).status).toBe(303);
+  });
+  it('saves no secret that could be replayed', async () => {
+    const cookie = await signIn();
+    const saved = JSON.stringify([await rows('SELECT * FROM login_links'), await rows('SELECT * FROM sessions')]);
+    expect(saved).not.toContain(cookie.split('=')[1]);
+    expect(saved).not.toContain(tokenFor(0));
+  });
+  it('limits emails to one address, even when asked all at once', async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, () => post('/signin', { email: 'ada@example.com' })));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(mail.sent).toHaveLength(3);
+  });
+  it('limits emails from one network', async () => {
+    for (let i = 0; i < 10; i++) await post('/signin', { email: `p${i}@example.com` });
+    expect((await post('/signin', { email: 'last@example.com' })).status).toBe(429);
+  });
+  it('refuses bad addresses, other sites, and runs closed without a sender', async () => {
+    for (const email of ['nobody', 'a@b', 'a@b.com\nbcc:c@d.com', 'a@b.com,c@d.com']) expect((await post('/signin', { email })).status).toBe(400);
+    expect((await post('/signin', { email: 'ada@example.com' }, '', 'https://evil.test')).status).toBe(403);
+    env.EMAIL_FROM = '';
+    expect((await post('/signin', { email: 'ada@example.com' })).status).toBe(503);
+    expect(mail.sent).toHaveLength(0);
+  });
+  it('does not count a link whose email failed', async () => {
+    mail.fail = true;
+    for (let i = 0; i < 4; i++) expect((await post('/signin', { email: 'ada@example.com' })).status).toBe(502);
+    expect(await rows('SELECT * FROM login_links')).toHaveLength(0);
+  });
+  it('signs out here or everywhere', async () => {
+    const [a, b, c] = [await signIn('ada@example.com'), await signIn('ada@example.com'), await signIn('ada@example.com')];
+    await post('/signout', {}, a);
+    expect((await call('/account', { headers: { cookie: a } })).status).toBe(303);
+    expect((await call('/account', { headers: { cookie: b } })).status).toBe(200);
+    await post('/signout/everywhere', {}, b);
+    expect((await call('/account', { headers: { cookie: c } })).status).toBe(303);
+  });
+  it('asks for sign-in before checkout, and gives Stripe the address', async () => {
+    expect((await post('/checkout', { plan: 'cloud' })).headers.get('location')).toBe(`${ORIGIN}/signin`);
+    await subscribe('cloud', await signIn('ada@example.com'));
+    expect(fake.calls[0].params.customer_email).toBe('ada@example.com');
+  });
+});
+
+describe('access tokens', () => {
+  const me = (token: string) => call('/api/me', { headers: { authorization: `Bearer ${token}` } });
+  async function makeToken(cookie: string, name = 'Workshop') {
+    const r = await post('/tokens', { name }, cookie);
+    return (await r.text()).match(/pbk_[\w-]{43}/)![0];
+  }
+
+  it('names the account and whether it has paid', async () => {
+    const a = await subscribe('cloud');
+    const token = await makeToken(a.cookie);
+    expect(await (await me(token)).json()).toMatchObject({ entitled: false });
+    fake.pay(a.session);
+    await deliver('checkout.session.completed', fake.sessions.get(a.session));
+    const [{ id }] = await rows('SELECT id FROM accounts');
+    expect(await (await me(token)).json()).toEqual({ account: id, entitled: true });
+    expect(await account(a.cookie)).toContain('Last used');
+    expect(await account(a.cookie)).not.toContain(token);
+  });
+  it('can be revoked only by its owner', async () => {
+    const mine = await signIn(), theirs = await signIn();
+    const token = await makeToken(mine, '<script>');
+    expect(await account(mine)).not.toContain('<script>');
+    const [{ id }] = await rows('SELECT id FROM tokens');
+    await post('/tokens/revoke', { id }, theirs);
+    expect((await me(token)).status).toBe(200);
+    await post('/tokens/revoke', { id }, mine);
+    expect((await me(token)).status).toBe(401);
+  });
+  it('stops at twenty', async () => {
+    const cookie = await signIn();
+    for (let i = 0; i < 20; i++) await makeToken(cookie);
+    expect((await post('/tokens', { name: 'one more' }, cookie)).status).toBe(409);
+  });
 });

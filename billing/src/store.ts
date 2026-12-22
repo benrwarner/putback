@@ -9,7 +9,6 @@ export const ENDED = ['canceled', 'incomplete_expired'];
 export const ENTITLED = ['active', 'trialing', 'past_due'];
 
 export const store = (db: D1Database) => ({
-  addAccount: (id: string) => db.prepare('INSERT OR IGNORE INTO accounts (id, created_at) VALUES (?, ?)').bind(id, Date.now()).run(),
   account: (id: string) => db.prepare('SELECT id, customer_id FROM accounts WHERE id = ?').bind(id).first<{ id: string; customer_id: string | null }>(),
 
   openCheckouts: async (account: string) => (await db.prepare('SELECT * FROM checkouts WHERE account_id = ? AND open = 1').bind(account).all<Checkout>()).results,

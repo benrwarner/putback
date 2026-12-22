@@ -1,3 +1,4 @@
+import type { Account, Token } from './auth';
 import { PLANS, type Plan } from './config';
 import { ENDED, ENTITLED, type Subscription } from './store';
 
@@ -9,10 +10,11 @@ export function page(title: string, body: string, status = 200, headers: Record<
 <title>${esc(title)} · putback</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#10262f}a{color:#1d6fa5}
 section{border:1px solid #cdd8dd;border-radius:8px;padding:1rem;margin:1rem 0}h2{margin:0;font-size:1.1rem}
+input{font:inherit;padding:.5rem;border:1px solid #cdd8dd;border-radius:6px;margin-right:.5rem}code{word-break:break-all}
 button{font:inherit;background:#10262f;color:#fff;border:0;border-radius:6px;padding:.5rem 1rem;cursor:pointer}</style>
 <h1>${esc(title)}</h1>${body}</html>`, {
     status,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", ...headers },
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", ...headers },
   });
 }
 
@@ -20,7 +22,7 @@ export const plansBody = (prices: Record<Plan, string>) =>
   `<p>Optional. You can still host all of putback yourself.</p>` +
   (Object.keys(PLANS) as Plan[]).map((p) => `<section><h2>${esc(PLANS[p].name)}: ${esc(prices[p])}</h2><p>${esc(PLANS[p].blurb)}</p>
 <form method="post" action="/checkout"><input type="hidden" name="plan" value="${p}"><button>Subscribe</button></form></section>`).join('') +
-  `<p><a href="/account">Your subscriptions</a></p>`;
+  `<p><a href="/account">Your account</a></p>`;
 
 function line(s: Subscription) {
   if (ENDED.includes(s.status)) return 'Ended.';
@@ -30,9 +32,25 @@ function line(s: Subscription) {
   return s.period_end ? `On. Renews ${day(s.period_end)}.` : 'On.';
 }
 
-export function accountBody(subs: Subscription[], canManage: boolean, loginUrl?: string) {
-  const list = subs.map((s) => `<section><h2>${esc(PLANS[s.plan].name)}</h2><p>${esc(line(s))}</p></section>`).join('') || '<p>No subscriptions in this browser.</p>';
-  const manage = canManage ? `<form method="post" action="/portal"><button>Manage billing</button></form>` : '';
-  const elsewhere = loginUrl ? `<p>Subscribed on another device? <a href="${esc(loginUrl)}">Sign in to billing with your email</a>.</p>` : '';
-  return `${list}${manage}${elsewhere}<p><a href="/">Plans</a></p>`;
+export const signInBody = `<p>We email you a link. There is no password.</p>
+<form method="post" action="/signin"><input type="email" name="email" required autocomplete="email" aria-label="Email"><button>Send link</button></form>`;
+
+export const confirmBody = (email: string, token: string) =>
+  `<p>Sign in as <b>${esc(email)}</b>?</p><form method="post" action="/signin/verify"><input type="hidden" name="token" value="${esc(token)}"><button>Sign in</button></form>`;
+
+export const tokenBody = (name: string, token: string) =>
+  `<p>Copy the token for <b>${esc(name)}</b> now. It is not shown again.</p><p><code>${esc(token)}</code></p><p><a href="/account">Your account</a></p>`;
+
+const button = (action: string, label: string, id = '') =>
+  `<form method="post" action="${action}">${id && `<input type="hidden" name="id" value="${esc(id)}">`}<button>${label}</button></form>`;
+
+export function accountBody(account: Account, subs: Subscription[], tokens: Token[], loginUrl?: string) {
+  const list = subs.map((s) => `<section><h2>${esc(PLANS[s.plan].name)}</h2><p>${esc(line(s))}</p></section>`).join('') || '<p>No subscription. <a href="/">See the plan</a></p>';
+  const manage = account.customer_id ? button('/portal', 'Manage billing') : '';
+  const elsewhere = loginUrl ? `<p><a href="${esc(loginUrl)}">Sign in to billing with your email</a></p>` : '';
+  const keys = tokens.map((t) => `<section><h2>${esc(t.name)}</h2><p>Made ${esc(day(t.created_at / 1000))}. ${t.last_used_at ? `Last used ${esc(day(t.last_used_at / 1000))}.` : 'Never used.'}</p>${button('/tokens/revoke', 'Revoke', t.id)}</section>`).join('');
+  return `<p>Signed in as ${esc(account.email)}.</p>${list}${manage}${elsewhere}
+<h2>Access tokens</h2><p>For your own putback and your agent to reach this account.</p>${keys}
+<form method="post" action="/tokens"><input name="name" maxlength="60" placeholder="Name, such as Workshop" aria-label="Token name"><button>New token</button></form>
+<h2>Sign out</h2>${button('/signout', 'Sign out')}<br>${button('/signout/everywhere', 'Sign out everywhere')}`;
 }
