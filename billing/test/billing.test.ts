@@ -15,6 +15,7 @@ let env: Env;
 /** Stands in for Stripe's API. Signature checking is the real SDK. */
 function fakeStripe() {
   const sessions = new Map<string, any>(), subs = new Map<string, any>(), keys = new Map<string, any>(), customers = new Map<string, string>();
+  const invoices: any[] = [], refunds: string[] = [];
   const calls: any[] = [];
   let n = 0, broken = false;
   const api = {
@@ -38,6 +39,13 @@ function fakeStripe() {
       cancel: async (id: string) => Object.assign(subs.get(id), { status: 'canceled' }),
       list: async function* ({ customer }: any) { for (const s of subs.values()) if (s.customer === customer) yield structuredClone(s); },
     },
+    invoices: { list: async function* ({ customer }: any) { for (const i of invoices) if (i.customer === customer) yield i; } },
+    invoicePayments: { list: async function* ({ invoice }: any) { yield { payment: { type: 'payment_intent', payment_intent: `pi_${invoice}` } }; } },
+    refunds: { create: async ({ payment_intent }: any) => {
+      if (refunds.includes(payment_intent)) throw Object.assign(new Error('refunded'), { code: 'charge_already_refunded' });
+      refunds.push(payment_intent);
+      return { amount: 500, currency: 'usd' };
+    } },
     customers: { update: async (id: string, p: any) => { customers.set(id, p.email); } },
     billingPortal: { sessions: { create: async (p: any) => ({ url: `https://portal.test/${p.customer}` }) } },
     prices: { retrieve: async () => ({ unit_amount: 300, currency: 'usd', recurring: { interval: 'month' } }) },
@@ -50,7 +58,13 @@ function fakeStripe() {
     Object.assign(s, { status: 'complete', subscription: id });
     return id;
   };
-  return { api: api as unknown as Stripe, sessions, subs, customers, calls, pay, break: (v: boolean) => { broken = v; } };
+  /** A paid invoice for a subscription, so many days old. */
+  const invoice = (subscription: string, daysAgo: number, id = `in_${++n}`) => {
+    const s = subs.get(subscription);
+    invoices.push({ id, customer: s.customer, amount_paid: 500, status_transitions: { paid_at: Math.floor(Date.now() / 1000) - daysAgo * 86400 }, parent: { subscription_details: { metadata: s.metadata } } });
+    return id;
+  };
+  return { api: api as unknown as Stripe, invoice, refunds, sessions, subs, customers, calls, pay, break: (v: boolean) => { broken = v; } };
 }
 let fake: ReturnType<typeof fakeStripe>;
 
@@ -475,6 +489,32 @@ describe('deleting an account', () => {
     const unpaid = await subscribe('cloud');
     await post('/account/confirm', { token: await ask(unpaid.cookie) }, unpaid.cookie);
     expect(fake.sessions.get(unpaid.session).status).toBe('expired');
+  });
+  async function paidAccount(...daysAgo: number[]) {
+    const a = await subscribe('cloud');
+    const id = fake.pay(a.session);
+    await deliver('checkout.session.completed', fake.sessions.get(a.session));
+    const ids = daysAgo.map((d) => fake.invoice(id, d));
+    return { ...a, sub: id, invoices: ids };
+  }
+  const remove = async (cookie: string) => (await post('/account/confirm', { token: await ask(cookie) }, cookie)).text();
+
+  it('refunds a first payment made within 14 days, and says so', async () => {
+    const a = await paidAccount(13);
+    expect(await remove(a.cookie)).toContain('$5.00 was refunded');
+    expect(fake.refunds).toEqual([`pi_${a.invoices[0]}`]);
+  });
+  it('refunds nothing after 14 days, even when a later payment is recent', async () => {
+    const a = await paidAccount(45, 15, 1);
+    expect(await remove(a.cookie)).not.toContain('refunded');
+    expect(fake.refunds).toEqual([]);
+    expect(fake.subs.get(a.sub).status).toBe('canceled');
+  });
+  it('still deletes when support has already refunded it', async () => {
+    const a = await paidAccount(2);
+    fake.refunds.push(`pi_${a.invoices[0]}`);
+    expect(await remove(a.cookie)).toContain('Account deleted');
+    expect(await left()).toBe(0);
   });
   it('leaves other accounts alone', async () => {
     const mine = await signIn(), theirs = await signIn();

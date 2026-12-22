@@ -32,3 +32,6 @@ export function closed(env: Env): string | null {
   if (/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY) && env.ALLOW_LIVE !== 'true') return 'live key without ALLOW_LIVE';
   return null;
 }
+
+/** A first payment is refunded in full when the account is deleted this soon after it, as the refund terms say. */
+export const REFUND_DAYS = 14;
