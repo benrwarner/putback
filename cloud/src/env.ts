@@ -5,6 +5,8 @@ export interface Env {
   LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Where people sign in: the billing Worker, which also hands out tokens to apps. */
   AUTH_URL?: string;
+  /** The address people use. A browser arriving at the workers.dev one is sent there. */
+  APP_URL?: string;
   /** The built web app, for people who sign in from a browser. */
   ASSETS?: Fetcher;
   /** The billing Worker, which serves the sign-in, plan and checkout pages under this address. */

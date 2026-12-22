@@ -11,7 +11,7 @@ export function checks(env) {
   const site = env.SITE_URL, billing = env.BILLING_URL, cloud = env.CLOUD_URL;
   const list = [
     { name: 'Website', url: `${site}/`, status: 200, has: 'putback' },
-    { name: 'Sign-in page', url: `${billing}/signin`, status: 200, has: 'type="email"' },
+    { name: 'Sign-in page', url: `${cloud}/signin`, status: 200, has: 'type="email"' },
     { name: 'Accounts and billing database', url: `${billing}/api/me`, status: 401, headers: { authorization: NOBODY } },
     { name: 'Cloud service', url: `${cloud}/healthz`, status: 200, has: '"ok":true' },
     { name: 'Cloud MCP', url: `${cloud}/mcp`, method: 'POST', status: 401, headers: { authorization: NOBODY, 'content-type': 'application/json' }, body: '{}' },
@@ -90,7 +90,7 @@ async function main(env) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const defaults = { SITE_URL: 'https://putback.space', BILLING_URL: 'https://putback-billing.neb-938.workers.dev', CLOUD_URL: 'https://putback-cloud-test.neb-938.workers.dev' };
+  const defaults = { SITE_URL: 'https://putback.space', BILLING_URL: 'https://putback-billing.neb-938.workers.dev', CLOUD_URL: 'https://cloud.putback.space' };
   const set = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v));
   await main({ ...defaults, ...set });
 }

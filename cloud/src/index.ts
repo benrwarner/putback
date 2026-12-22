@@ -3,7 +3,7 @@ import { authenticate, entitled } from '../../billing/src/auth';
 import { account, browserSession } from './account';
 import { ACCOUNT, ENTITLED, type Env } from './env';
 import { fail } from './http';
-import { billingPage, isBillingPage, webApp } from './web';
+import { billingPage, isBillingPage, moved, webApp } from './web';
 
 export { Inventory } from './inventory';
 export { Purge } from './purge';
@@ -16,6 +16,8 @@ export default {
     if (env.AUTH_URL && (pathname === about || pathname === `${about}/mcp`)) return Response.json({ resource: `${origin}/mcp`, authorization_servers: [env.AUTH_URL], bearer_methods_supported: ['header'] }, { headers: { 'access-control-allow-origin': '*' } });
     if (pathname === '/healthz') return Response.json({ ok: true });
     try {
+      const elsewhere = moved(req, env);
+      if (elsewhere) return elsewhere;
       if (isBillingPage(pathname)) return await billingPage(req, env);
       if (pathname !== '/mcp' && !pathname.startsWith('/api/v1/')) return await webApp(req, env);
 
