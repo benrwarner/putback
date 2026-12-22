@@ -85,7 +85,7 @@ export function Wall() {
                     <div className="shelf-drawers">
                       {s.items.map((p) => <div key={p.id} style={{ width: layout!.cell.w, height: layout!.cell.h }}><Drawer part={p} tag={tag?.partId === p.id ? tag.text : null} /></div>)}
                     </div>
-                    <div className="ledge" aria-hidden="true"><span>{shelfName(s.shelf)}</span></div>
+                    <div className="ledge" aria-hidden="true"><span data-clamp title={shelfName(s.shelf)}>{shelfName(s.shelf)}</span></div>
                   </section>
                 ))}
               </div>

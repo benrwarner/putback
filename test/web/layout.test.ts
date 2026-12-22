@@ -38,3 +38,14 @@ it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('first run fits %s', async
   expect(await problems(page)).toEqual([]);
   await page.close(); await mock.stop();
 }, 60_000);
+
+it('shortens a long shelf name over a single drawer', async () => {
+  const mock = await app.mock({ parts: 0 });
+  const { page } = await app.page('390x844');
+  try {
+    for (const [name, shelf] of [['A', '1'], ['B', '1'], ['C', 'Garage cabinet by the back door']]) await mock.service.createPart({ name: name!, shelf: shelf!, bucket: '1', quantity: 1 }, { actor: 'You' });
+    await page.goto(mock.url); await page.locator('.ledge').nth(1).waitFor();
+    const r = await page.locator('.ledge span').last().evaluate((e) => { const b = e.getBoundingClientRect(), l = e.parentElement!.getBoundingClientRect(); return { right: b.right, ledge: l.right, screen: innerWidth, cut: e.scrollWidth > e.clientWidth, dots: getComputedStyle(e).textOverflow }; });
+    expect(r.right).toBeLessThanOrEqual(r.ledge); expect(r.right).toBeLessThanOrEqual(r.screen); expect(r.dots).toBe('ellipsis');
+  } finally { await page.close(); await mock.stop(); }
+}, 30_000);
