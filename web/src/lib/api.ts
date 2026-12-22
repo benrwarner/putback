@@ -47,9 +47,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     });
   } catch {
     tell('offline');
-    throw new ApiError('offline', 'Partwall is not answering. Check that it is running and that you are on the same network.', 0);
+    throw new ApiError('offline', 'putback is not answering. Check that it is running and that you are on the same network.', 0);
   }
-  if (res.status === 502 || res.status === 504) { tell('offline'); throw new ApiError('offline', 'Partwall is not answering. Check that it is running.', res.status); }
+  if (res.status === 502 || res.status === 504) { tell('offline'); throw new ApiError('offline', 'putback is not answering. Check that it is running.', res.status); }
   tell('online');
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null) as { error?: { code: string; message: string } } | null;

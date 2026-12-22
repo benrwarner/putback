@@ -1,6 +1,6 @@
-# How Partwall is built
+# How putback is built
 
-Partwall is a self-hosted parts inventory: a glanceable "wall of drawers" web UI plus an MCP server so an AI agent can use a part, put it back, and know where everything is. One Node 22 process, one port (8480), one data folder. Runs on a Raspberry Pi 4 (arm64), a Mac mini, k3s, CasaOS.
+putback is a self-hosted parts inventory: a glanceable "wall of drawers" web UI plus an MCP server so an AI agent can use a part, put it back, and know where everything is. One Node 22 process, one port (8480), one data folder. Runs on a Raspberry Pi 4 (arm64), a Mac mini, k3s, CasaOS.
 
 Start with `src/core/types.ts`, `adapters.ts`, `service.ts` and `features.ts`: everything else is a thin layer over them. Heavy dependencies are imported inside an adapter's `create`, so anything switched off costs nothing.
 
@@ -16,8 +16,8 @@ Start with `src/core/types.ts`, `adapters.ts`, `service.ts` and `features.ts`: e
 - `web/src/three/index.ts`: `export const ModelView = React.lazy(...)`: props `{ src?: string; format?: ModelRef['format']; package?: string; category: Category; autoRotate?: boolean }`. three and occt must be in lazily loaded chunks only.
 
 ## Config
-`$PARTWALL_DATA_DIR/config.json` (default ./data; mode 0600), written by the setup screen, env wins:
-`PARTWALL_DATA_DIR, PARTWALL_PORT (8480), PARTWALL_HOST (0.0.0.0), PARTWALL_TOKEN, PARTWALL_PUBLIC_URL, PARTWALL_NAME, PARTWALL_PRESET (light|balanced|full), PARTWALL_FEATURES (e.g. "+models3d,-photos"), PARTWALL_STORAGE + PARTWALL_STORAGE_<OPTION_KEY upper snake>, PARTWALL_DATABASE_URL (shorthand; picks adapter from scheme postgres:, mysql:, libsql:, file:), PARTWALL_FILES + PARTWALL_FILES_<KEY>, PARTWALL_CATALOG_<ID>_<KEY>`. Any var also accepts a `_FILE` suffix (Docker/K8s secrets).
+`$PUTBACK_DATA_DIR/config.json` (default ./data; mode 0600), written by the setup screen, env wins:
+`PUTBACK_DATA_DIR, PUTBACK_PORT (8480), PUTBACK_HOST (0.0.0.0), PUTBACK_TOKEN, PUTBACK_PUBLIC_URL, PUTBACK_NAME, PUTBACK_PRESET (light|balanced|full), PUTBACK_FEATURES (e.g. "+models3d,-photos"), PUTBACK_STORAGE + PUTBACK_STORAGE_<OPTION_KEY upper snake>, PUTBACK_DATABASE_URL (shorthand; picks adapter from scheme postgres:, mysql:, libsql:, file:), PUTBACK_FILES + PUTBACK_FILES_<KEY>, PUTBACK_CATALOG_<ID>_<KEY>`. Any var also accepts a `_FILE` suffix (Docker/K8s secrets).
 ```ts
 interface AppConfig { setupDone: boolean; name: string; features: Features;
   storage: {adapter: string; options: Options}; files: {adapter: string; options: Options};
@@ -27,10 +27,10 @@ interface ConnectionConfig { id: string; adapter: string; label: string; enabled
 Custom adapters: any `*.mjs` in `$DATA_DIR/plugins/` default-exporting `{ kind: 'store'|'files'|'connection'|'catalog'|'model'|'importer', def }` is registered at boot.
 
 ## Auth and safety
-No token: open on the LAN (setup screen says so plainly). With PARTWALL_TOKEN (or one set in setup, stored hashed): `Authorization: Bearer` for API and /mcp, or an HttpOnly SameSite=Strict cookie from `POST /api/v1/login {token}`. `/healthz` is always open. Reject state-changing requests whose Origin does not match the Host (or publicUrl). Secret options are never sent to the browser: they come back as `"__set__"`, and sending `"__set__"` keeps the stored value. Uploads: 8 MB images (jpeg/png/webp/gif, checked by magic bytes, never svg), 40 MB models; served with nosniff and a restrictive CSP. File keys are server-generated and validated against `^[a-z0-9][a-z0-9/._-]*$` without `..`. Outbound fetches: timeout 10 s, size cap, http/https only.
+No token: open on the LAN (setup screen says so plainly). With PUTBACK_TOKEN (or one set in setup, stored hashed): `Authorization: Bearer` for API and /mcp, or an HttpOnly SameSite=Strict cookie from `POST /api/v1/login {token}`. `/healthz` is always open. Reject state-changing requests whose Origin does not match the Host (or publicUrl). Secret options are never sent to the browser: they come back as `"__set__"`, and sending `"__set__"` keeps the stored value. Uploads: 8 MB images (jpeg/png/webp/gif, checked by magic bytes, never svg), 40 MB models; served with nosniff and a restrictive CSP. File keys are server-generated and validated against `^[a-z0-9][a-z0-9/._-]*$` without `..`. Outbound fetches: timeout 10 s, size cap, http/https only.
 
 ## HTTP API (/api/v1, JSON; errors `{error:{code,message,details?}}` with 400 invalid, 401, 404, 409 conflict/not_enough, 403 feature_off, 503 unavailable)
-Actor: header `X-Partwall-Actor`, default "You".
+Actor: header `X-putback-Actor`, default "You".
 ```
 GET  /app                         -> { name, version, setupDone, authRequired, authed, features, publicUrl }   (open)
 POST /login {token}  /logout

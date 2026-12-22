@@ -244,12 +244,12 @@ describe('catalog', () => {
 describe('resources', () => {
   const read = async (uri: string) => JSON.parse(((await client.readResource({ uri })).contents[0] as { text: string }).text);
   it('has the summary, parts and projects', async () => {
-    expect((await client.listResources()).resources.map((r) => r.uri)).toEqual(['partwall://summary']);
-    expect((await client.listResourceTemplates()).resourceTemplates.map((r) => r.uriTemplate).sort()).toEqual(['partwall://part/{id}', 'partwall://project/{id}']);
-    expect(await read('partwall://summary')).toMatchObject({ partTypes: 7 });
-    expect(await read(`partwall://part/${s.parts.sg90.id}`)).toMatchObject({ name: 'SG90 servo' });
-    expect(await read(`partwall://project/${s.robot.id}`)).toMatchObject({ name: 'Robot arm' });
-    await expect(read('partwall://part/nope')).rejects.toThrow('does not exist');
+    expect((await client.listResources()).resources.map((r) => r.uri)).toEqual(['putback://summary']);
+    expect((await client.listResourceTemplates()).resourceTemplates.map((r) => r.uriTemplate).sort()).toEqual(['putback://part/{id}', 'putback://project/{id}']);
+    expect(await read('putback://summary')).toMatchObject({ partTypes: 7 });
+    expect(await read(`putback://part/${s.parts.sg90.id}`)).toMatchObject({ name: 'SG90 servo' });
+    expect(await read(`putback://project/${s.robot.id}`)).toMatchObject({ name: 'Robot arm' });
+    await expect(read('putback://part/nope')).rejects.toThrow('does not exist');
   });
 });
 

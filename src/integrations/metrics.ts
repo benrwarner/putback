@@ -11,10 +11,10 @@ export function renderMetrics(s: Summary, parts: PartView[]): string {
   const out: string[] = [];
   const gauge = (name: string, help: string, rows: [Labels, number][]) => {
     if (!rows.length) return;
-    out.push(`# HELP partwall_${name} ${help}`, `# TYPE partwall_${name} gauge`);
+    out.push(`# HELP putback_${name} ${help}`, `# TYPE putback_${name} gauge`);
     for (const [labels, value] of rows) {
       const l = Object.entries(labels).map(([k, v]) => `${k}="${label(v)}"`).join(',');
-      out.push(`partwall_${name}${l ? `{${l}}` : ''} ${value}`);
+      out.push(`putback_${name}${l ? `{${l}}` : ''} ${value}`);
     }
   };
   gauge('part_types', 'Different parts in the inventory', [[{}, s.partTypes]]);

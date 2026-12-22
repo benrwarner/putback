@@ -11,7 +11,7 @@ import { ctx, fakeWeb } from './fake.js';
 let dir: string;
 const drop = (name: string, text: string) => writeFile(join(dir, 'library', name), text);
 const open = () => CATALOGS.find((c) => c.id === 'library')!.create({}, ctx(dir));
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'partwall-lib-')); await mkdir(join(dir, 'library')); });
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'putback-lib-')); await mkdir(join(dir, 'library')); });
 afterEach(async () => { vi.unstubAllGlobals(); vi.useRealTimers(); await rm(dir, { recursive: true, force: true }); });
 
 describe('offline library', () => {

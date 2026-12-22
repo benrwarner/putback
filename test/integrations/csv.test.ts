@@ -94,15 +94,15 @@ describe('metrics', () => {
       expect(series.has(m![1]! + m![2])).toBe(false);
       series.add(m![1]! + m![2]);
     }
-    expect(text).toContain('partwall_parts_owned 185\n');
-    expect(text).toContain('partwall_parts_on_bench 1\n');
-    expect(text).toContain('partwall_category_parts_available{category="led"} 180\n');
-    expect([...series].filter((s) => s.startsWith('partwall_part_available{'))).toHaveLength(100);
-    expect(renderMetrics(await service.summary(), [await service.getPart(odd.id)])).toContain(`partwall_part_available{id="${odd.id}",name="a \\"b\\" \\\\ c\\nd",shelf="1",bucket=""} 4`);
+    expect(text).toContain('putback_parts_owned 185\n');
+    expect(text).toContain('putback_parts_on_bench 1\n');
+    expect(text).toContain('putback_category_parts_available{category="led"} 180\n');
+    expect([...series].filter((s) => s.startsWith('putback_part_available{'))).toHaveLength(100);
+    expect(renderMetrics(await service.summary(), [await service.getPart(odd.id)])).toContain(`putback_part_available{id="${odd.id}",name="a \\"b\\" \\\\ c\\nd",shelf="1",bucket=""} 4`);
     expect(text).not.toContain('Fine');
   });
   it('works for an empty inventory', async () => {
     const { service } = context();
-    expect(renderMetrics(await service.summary(), [])).toContain('partwall_part_types 0\n');
+    expect(renderMetrics(await service.summary(), [])).toContain('putback_part_types 0\n');
   });
 });

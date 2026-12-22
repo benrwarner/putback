@@ -9,7 +9,7 @@ export const SIZES = { '1920x1080': [1920, 1080], '1440x900': [1440, 900], '1280
 
 /** The built app in a real Chrome against the mock server. */
 export async function start() {
-  const webDir = mkdtempSync(join(tmpdir(), 'partwall-web-'));
+  const webDir = mkdtempSync(join(tmpdir(), 'putback-web-'));
   await build({ configFile: new URL('../../web/vite.config.ts', import.meta.url).pathname, logLevel: 'error', build: { outDir: webDir, emptyOutDir: true } });
   const browser: Browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   return {

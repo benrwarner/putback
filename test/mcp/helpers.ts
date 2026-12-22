@@ -30,7 +30,7 @@ export async function setup(o: { features?: Partial<Features> } = {}) {
   const service = new InventoryService(new MemoryStore());
   const features: Features = { ...PRESETS.balanced.features, ...o.features };
   const deps: McpDeps = {
-    service, features: () => features, lookup: () => fakeLookup, publicUrl: () => 'http://partwall.test', appName: () => 'Partwall',
+    service, features: () => features, lookup: () => fakeLookup, publicUrl: () => 'http://putback.test', appName: () => 'putback',
     addFromCatalog: (p, extra, who) => service.createPart({ name: p.name, category: p.category, partNumber: p.partNumber, manufacturer: p.manufacturer, package: p.package, specs: p.specs, catalog: { provider: p.provider, id: p.id }, ...extra }, who),
   };
   return { service, features, deps };

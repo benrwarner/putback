@@ -1,10 +1,10 @@
 <div align="center">
 
-# Partwall
+# putback
 
 **Every part you own on one screen, and an MCP server so your AI agent can take a part, put it back and tell you where it is.**
 
-[![Tests](https://github.com/benrwarner/partwall/actions/workflows/image.yml/badge.svg)](https://github.com/benrwarner/partwall/actions/workflows/image.yml)
+[![Tests](https://github.com/benrwarner/putback/actions/workflows/image.yml/badge.svg)](https://github.com/benrwarner/putback/actions/workflows/image.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-1D6FA5)](LICENSE)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-one%20container-10262F)
 
@@ -14,7 +14,7 @@
 
 </div>
 
-You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weather station you never finished. Partwall keeps count of both, and you can update it by telling your agent "I'm grabbing two ESP32s for the weather station".
+You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weather station you never finished. putback keeps count of both, and you can update it by telling your agent "I'm grabbing two ESP32s for the weather station".
 
 - **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV.
 - **Made for agents.** 18 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
@@ -26,18 +26,18 @@ You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weath
 
 ## Status
 
-Partwall is new: this is version 0.1, and few people have run it. Keep a backup (Settings, Import and backup).
+putback is new: this is version 0.1, and few people have run it. Keep a backup (Settings, Import and backup).
 
 **How it was made.** [Ben Warner](https://github.com/benrwarner) set the idea and the requirements. The code, tests and docs were written by AI agents (Claude), and a separate agent tried to break the result before release. It has 544 automated tests, including thousands of concurrent stock changes and killing the server mid-write.
 
-**Not yet confirmed against the real thing:** live lookups on LCSC, EasyEDA, DigiKey and Mouser, and real ntfy, Gotify, Discord, n8n, Homebox, InvenTree, Nextcloud and S3 servers. These follow each service's documentation and pass tests against stand-ins. If you try one, please [open an issue](https://github.com/benrwarner/partwall/issues) either way.
+**Not yet confirmed against the real thing:** live lookups on LCSC, EasyEDA, DigiKey and Mouser, and real ntfy, Gotify, Discord, n8n, Homebox, InvenTree, Nextcloud and S3 servers. These follow each service's documentation and pass tests against stand-ins. If you try one, please [open an issue](https://github.com/benrwarner/putback/issues) either way.
 
-**Something else may suit you better.** [InvenTree](https://github.com/inventree/InvenTree) handles bills of materials, suppliers and purchase orders. [Part-DB](https://github.com/Part-DB/Part-DB-server) has user accounts and a KiCad integration. Partwall is for one person or one workshop that wants to glance at a wall or ask an agent.
+**Something else may suit you better.** [InvenTree](https://github.com/inventree/InvenTree) handles bills of materials, suppliers and purchase orders. [Part-DB](https://github.com/Part-DB/Part-DB-server) has user accounts and a KiCad integration. putback is for one person or one workshop that wants to glance at a wall or ask an agent.
 
 ## Run it
 
 ```
-docker run -d --name partwall -p 8480:8480 -v partwall:/data ghcr.io/benrwarner/partwall
+docker run -d --name putback -p 8480:8480 -v putback:/data ghcr.io/benrwarner/putback
 ```
 
 Then open `http://<this machine>:8480`. The image is for amd64 and arm64, so a Raspberry Pi 4 or an Apple silicon Mac should work.
@@ -45,7 +45,7 @@ Then open `http://<this machine>:8480`. The image is for amd64 and arm64, so a R
 To build it yourself, with Docker:
 
 ```
-git clone https://github.com/benrwarner/partwall && cd partwall
+git clone https://github.com/benrwarner/putback && cd putback
 docker compose up -d --build
 ```
 
@@ -55,7 +55,7 @@ Or with Node 22:
 npm ci && npm run build && npm start
 ```
 
-The first screen asks how much Partwall should do. Two clicks and you are on the wall. Everything is kept in the data folder: the `partwall` volume above, or `./data` with Compose or Node. Back it up.
+The first screen asks how much putback should do. Two clicks and you are on the wall. Everything is kept in the data folder: the `putback` volume above, or `./data` with Compose or Node. Back it up.
 
 | You run | Use |
 |---|---|
@@ -64,12 +64,12 @@ The first screen asks how much Partwall should do. Two clicks and you are on the
 | k3s with Argo CD | `deploy/k8s` |
 | CasaOS | `deploy/casaos/docker-compose.yml` |
 
-The k3s and CasaOS files use the image that this repository builds for amd64 and arm64, `ghcr.io/benrwarner/partwall`.
+The k3s and CasaOS files use the image that this repository builds for amd64 and arm64, `ghcr.io/benrwarner/putback`.
 
 ## Connect your agent
 
 ```
-claude mcp add --transport http --scope user partwall http://<server>:8480/mcp
+claude mcp add --transport http --scope user putback http://<server>:8480/mcp
 ```
 
 Then say things like "I'm taking two ESP32s for the weather station", "where are the M3 screws?" or "I put the servo back". Other agents, tokens and tunnels: [docs/AGENTS.md](docs/AGENTS.md).
@@ -115,7 +115,7 @@ Labels on LCSC, DigiKey and Mouser bags can be scanned with a USB scanner; the q
 
 **Library folder.** Drop `.csv`, `.json` or `.jsonl` files into `data/library`. Columns: `id`, `part_number`, `name`, `category`, `manufacturer`, `package`, `description`, `datasheet_url`, `image_url`, `url`, `lcsc_id`, `price`, `currency`, `specs` (`Voltage=50 V; Tolerance=1%`). Any other column becomes an extra field. Settings can also download the JLCPCB list of common parts.
 
-**3D models.** A part with an LCSC number gets the model of that exact part from EasyEDA. Otherwise Partwall looks for KiCad's model of the package, such as SOIC-8. If neither has one, it draws a typical shape and says so. You can also upload STEP, STL, OBJ, GLB, 3MF or WRL.
+**3D models.** A part with an LCSC number gets the model of that exact part from EasyEDA. Otherwise putback looks for KiCad's model of the package, such as SOIC-8. If neither has one, it draws a typical shape and says so. You can also upload STEP, STL, OBJ, GLB, 3MF or WRL.
 
 Check the online catalogs from your own network: `npx tsx test/catalog/live.ts C25804 --library`
 
@@ -124,14 +124,15 @@ Check the online catalogs from your own network: `npx tsx test/catalog/live.ts C
 - **Map your storage space.** Lay out your real shelves, cabinets and buckets, so the wall matches the room and you can see where a part is.
 - **Better storage filters.** Change how filtering by shelf and bucket works.
 - **A cart.** Shop your own inventory for a project: browse, add parts to the cart, then take everything out in one go.
+- **Optional cloud storage and cloud MCP access.** Keep your parts with us instead of on your own disk, or give your agent an address that works from anywhere. The whole setup stays open source and self-hostable.
 
-Ideas and votes are welcome in [issues](https://github.com/benrwarner/partwall/issues).
+Ideas and votes are welcome in [issues](https://github.com/benrwarner/putback/issues).
 
 ## Before you expose it
 
-- Set `PARTWALL_TOKEN` (`openssl rand -hex 32`). Without it, anyone who can reach the address can change your inventory.
-- Set `PARTWALL_PUBLIC_URL` to the public address. Without a token, Partwall refuses public names it has not been told about.
-- Any setting can come from the environment as `PARTWALL_*`, or from a file as `PARTWALL_*_FILE`. See [docs/REFERENCE.md](docs/REFERENCE.md).
+- Set `PUTBACK_TOKEN` (`openssl rand -hex 32`). Without it, anyone who can reach the address can change your inventory.
+- Set `PUTBACK_PUBLIC_URL` to the public address. Without a token, putback refuses public names it has not been told about.
+- Any setting can come from the environment as `PUTBACK_*`, or from a file as `PUTBACK_*_FILE`. See [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Work on it
 

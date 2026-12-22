@@ -35,7 +35,7 @@ export function fakes() {
   };
   const store = (id: string): StoreDef => ({
     id, label: id === 'sqlite' ? 'SQLite' : 'Postgres', description: '', runs: 'local',
-    options: id === 'sqlite' ? [{ key: 'path', label: 'File', type: 'text', default: 'partwall.db' }] : [{ key: 'url', label: 'Address', type: 'secret' }, { key: 'host', label: 'Server', type: 'text' }, { key: 'password', label: 'Password', type: 'secret' }],
+    options: id === 'sqlite' ? [{ key: 'path', label: 'File', type: 'text', default: 'putback.db' }] : [{ key: 'url', label: 'Address', type: 'secret' }, { key: 'host', label: 'Server', type: 'text' }, { key: 'password', label: 'Password', type: 'secret' }],
     create: async (o) => {
       const key = `${id}:${o.path ?? o.url ?? o.host}`;
       f.opened.push(key);
@@ -77,8 +77,8 @@ afterEach(async () => { for (const c of cleanup.splice(0).reverse()) await c(); 
 export function tempDir() { const d = mkdtempSync(join(tmpdir(), 'pw-server-')); cleanup.push(() => rmSync(d, { recursive: true, force: true })); return d; }
 
 export async function boot(env: Env = {}, f = fakes(), o: { patience?: number; webDir?: string } = {}) {
-  const dir = env.PARTWALL_DATA_DIR ?? tempDir();
-  const rt = new Runtime({ env: { PARTWALL_DATA_DIR: dir, ...env }, modules: f.modules, log: silentLog, retryMs: 20 });
+  const dir = env.PUTBACK_DATA_DIR ?? tempDir();
+  const rt = new Runtime({ env: { PUTBACK_DATA_DIR: dir, ...env }, modules: f.modules, log: silentLog, retryMs: 20 });
   await rt.start(o.patience ?? 5000);
   cleanup.push(() => rt.stop());
   const app = createApp(rt, { webDir: o.webDir ?? join(dir, 'no-web') });

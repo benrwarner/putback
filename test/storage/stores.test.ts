@@ -156,7 +156,7 @@ describe.each(KINDS)('$name', (k) => {
 
   if (!k.shared) return;
 
-  it('stays correct with two Partwalls on one database', async () => {
+  it('stays correct with two putbacks on one database', async () => {
     const [a, b] = [await empty(k), await open(k)];
     const [sa, sb] = [new InventoryService(a), new InventoryService(b)];
     const p = await sa.createPart({ name: 'LED', quantity: 30 }, who);
@@ -180,15 +180,15 @@ describe.each(KINDS)('$name', (k) => {
 
   it('can be set up by two copies starting together, and refuses a newer format', async () => {
     const raw = async (sql: string[]) => { const s = await openStore(k.id, k.options, dir); await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { for (const x of sql) await q(x); }); await s.close(); };
-    await raw(['pw_parts', 'pw_projects', 'pw_allocations', 'pw_movements', 'pw_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
+    await raw(['pb_parts', 'pb_projects', 'pb_allocations', 'pb_movements', 'pb_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
     const both = [await openStore(k.id, k.options, dir), await openStore(k.id, k.options, dir)];
     opened.push(...both);
     await Promise.all(both.map((s) => s.init()));
     await both[0]!.tx((t) => t.putPart(part()));
     expect((await both[1]!.tx((t) => t.listParts())).length).toBe(1);
-    await raw(['UPDATE pw_meta SET version = 99']);
-    await expect(open(k)).rejects.toThrow(/newer Partwall/);
-    await raw(['UPDATE pw_meta SET version = 1']);
+    await raw(['UPDATE pb_meta SET version = 99']);
+    await expect(open(k)).rejects.toThrow(/newer putback/);
+    await raw(['UPDATE pb_meta SET version = 1']);
   });
 });
 
@@ -234,9 +234,9 @@ describe.skipIf(!pg)('postgres only', () => {
   });
   it('explains a wrong password and a missing database', async () => {
     const u = new URL(pg!.options.url as string);
-    const say = async (o: Options) => { const s = await openStore('postgres', { url: undefined, host: u.hostname, port: u.port, user: 'partwall', password: decodeURIComponent(u.password), database: 'partwall', ...o }, dir); opened.push(s); return s.ping(); };
+    const say = async (o: Options) => { const s = await openStore('postgres', { url: undefined, host: u.hostname, port: u.port, user: 'putback', password: decodeURIComponent(u.password), database: 'putback', ...o }, dir); opened.push(s); return s.ping(); };
     await say({});
-    await expect(say({ password: 'wrong' })).rejects.toThrow(/did not accept the password for user "partwall"/);
+    await expect(say({ password: 'wrong' })).rejects.toThrow(/did not accept the password for user "putback"/);
     await expect(say({ database: 'nope' })).rejects.toThrow(/no database called "nope"/);
     await expect(say({ ssl: 'require' })).rejects.toThrow(/does not speak SSL/);
   });
@@ -272,7 +272,7 @@ describe('errors a person can act on', () => {
 
 describe('json file', () => {
   const json = KINDS.find((k) => k.id === 'json')!;
-  const file = () => join(dir, 'partwall.json');
+  const file = () => join(dir, 'putback.json');
 
   it('is readable, and doubles as a backup', async () => {
     const s = await open(json);
@@ -301,12 +301,12 @@ describe('json file', () => {
   it('keeps the old state when saving fails', async () => {
     const s = await open(json);
     await s.tx((t) => t.putPart(part({ id: 'a' })));
-    mkdirSync(join(dir, `.partwall.json.${process.pid}.tmp`)); // the temp file cannot be written
+    mkdirSync(join(dir, `.putback.json.${process.pid}.tmp`)); // the temp file cannot be written
     await expect(s.tx((t) => t.putPart(part({ id: 'b' })))).rejects.toThrow();
     expect((await s.tx((t) => t.listParts(), { readonly: true })).map((p) => p.id)).toEqual(['a']);
   });
 
-  const lock = () => join(dir, 'partwall.json.lock');
+  const lock = () => join(dir, 'putback.json.lock');
   const holder = async () => {
     const child = fork(join(import.meta.dirname, 'hold-json.ts'), [dir], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
     await new Promise((r, x) => { child.once('message', r); child.once('exit', (c) => x(new Error(`helper stopped with ${c}`))); });
@@ -314,7 +314,7 @@ describe('json file', () => {
   };
   it('refuses a second process, and recovers when the first one is killed', async () => {
     const child = await holder();
-    await expect(open(json)).rejects.toThrow(/Another Partwall is already using/);
+    await expect(open(json)).rejects.toThrow(/Another putback is already using/);
     const dead = new Promise((r) => child.once('exit', r));
     child.kill('SIGKILL');
     await dead;

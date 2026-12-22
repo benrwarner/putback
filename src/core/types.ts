@@ -130,7 +130,7 @@ export type AppEvent =
   | { type: 'reset' };
 
 export interface Snapshot {
-  format: 'partwall'; version: 1; exportedAt: string;
+  format: 'putback'; version: 1; exportedAt: string;
   parts: Part[]; projects: Project[]; allocations: Allocation[]; movements: Movement[];
 }
 

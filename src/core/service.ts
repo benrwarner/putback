@@ -371,11 +371,11 @@ export class InventoryService {
 
   /* ---- backup ---- */
   exportAll(): Promise<Snapshot> {
-    return this.store.tx(async (t) => ({ format: 'partwall' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse() }), { readonly: true });
+    return this.store.tx(async (t) => ({ format: 'putback' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse() }), { readonly: true });
   }
   /** Replaces everything. */
   async restore(s: Snapshot) {
-    if (s?.format !== 'partwall' || s.version !== 1 || !Array.isArray(s.parts)) throw new AppError('invalid', 'That file is not a Partwall backup.');
+    if (s?.format !== 'putback' || s.version !== 1 || !Array.isArray(s.parts)) throw new AppError('invalid', 'That file is not a putback backup.');
     await writeSnapshot(this.store, s);
     this.emit({ type: 'reset' });
   }

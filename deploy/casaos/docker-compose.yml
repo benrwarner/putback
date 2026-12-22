@@ -1,17 +1,17 @@
 # CasaOS: App Store > Custom Install > Import, paste this file. Uses the image published by this repository.
-name: partwall
+name: putback
 services:
-  partwall:
-    image: ghcr.io/benrwarner/partwall:latest
+  putback:
+    image: ghcr.io/benrwarner/putback:latest
     restart: unless-stopped
     ports: [{ target: 8480, published: "8480", protocol: tcp }]
-    volumes: [{ type: bind, source: /DATA/AppData/partwall, target: /data }]
-    environment: { PARTWALL_PRESET: light, PARTWALL_TOKEN: "" }
+    volumes: [{ type: bind, source: /DATA/AppData/putback, target: /data }]
+    environment: { PUTBACK_PRESET: light, PUTBACK_TOKEN: "" }
 x-casaos:
   architectures: [amd64, arm64]
-  main: partwall
+  main: putback
   category: Utilities
-  title: { en_us: Partwall }
+  title: { en_us: putback }
   tagline: { en_us: Every part you own, on one wall }
   port_map: "8480"
   scheme: http

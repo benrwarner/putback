@@ -6,7 +6,7 @@ import { httpUrl, settle } from './settings.js';
 
 const options: OptionField[] = [
   { key: 'url', label: 'Server', type: 'url', default: 'https://ntfy.sh', help: 'Your own ntfy server, or leave it as is.' },
-  { key: 'topic', label: 'Topic', type: 'text', required: true, placeholder: 'partwall-7f3k', help: 'On ntfy.sh anyone who knows the topic can read it, so pick something hard to guess.' },
+  { key: 'topic', label: 'Topic', type: 'text', required: true, placeholder: 'putback-7f3k', help: 'On ntfy.sh anyone who knows the topic can read it, so pick something hard to guess.' },
   { key: 'token', label: 'Access token', type: 'secret', placeholder: 'tk_...', help: 'Only if your topic is protected.' },
   agentMoves,
 ];

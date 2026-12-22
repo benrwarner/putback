@@ -76,9 +76,9 @@ async function tryOut(rt: Runtime, kind: 'store' | 'files' | 'connection' | 'cat
   if (kind === 'store') {
     const s = await rt.openStore(id, o, { init: false, resolved: true });
     await s.close();
-    return 'Connected. Partwall can use this.';
+    return 'Connected. putback can use this.';
   }
-  if (kind === 'files') { const b = await rt.openFiles(id, o); await b.close?.(); return 'Connected. Partwall can keep files here.'; }
+  if (kind === 'files') { const b = await rt.openFiles(id, o); await b.close?.(); return 'Connected. putback can keep files here.'; }
   if (kind === 'connection') {
     const x = await (await rt.def('connection', id)).create(o, rt.connectionContext());
     try { await x.start(); return await x.test(); } finally { await x.stop().catch(() => {}); }

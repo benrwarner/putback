@@ -13,7 +13,7 @@ async function postgresDriver(s: Server, log: Logger): Promise<SqlDriver> {
     host: s.host, port: s.port, database: s.database, user: s.user, password: s.password, ssl: s.ssl, options: s.params.get('options') ?? undefined,
     max: 4, connectionTimeoutMillis: 8000, idleTimeoutMillis: 30_000, query_timeout: 30_000, keepAlive: true,
   });
-  // Without a listener, a database restart would take Partwall down with it
+  // Without a listener, a database restart would take putback down with it
   pool.on('error', (e) => log.warn(`Postgres closed an idle connection: ${e.message}`));
   const quiet = () => {};
 

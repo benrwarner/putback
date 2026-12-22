@@ -64,7 +64,7 @@ const key = z.string().refine(validKey, 'is not a valid file name').nullable();
 const when = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'is not a date');
 const str = z.string().max(5000);
 export const snapshot = z.object({
-  format: z.literal('partwall'), version: z.literal(1), exportedAt: z.string(),
+  format: z.literal('putback'), version: z.literal(1), exportedAt: z.string(),
   parts: z.array(z.object({
     id, name: str.min(1), category, partNumber: str, manufacturer: str, description: str, package: str, specs: z.array(spec).max(8), notes: str, datasheetUrl: httpUrl, quantity: whole, lowAt: whole,
     shelf: str, bucket: str, icon: str.nullable(), imageKey: key,

@@ -39,7 +39,7 @@ export function webFiles(dir = join(ROOT, 'dist', 'web')) {
       if (path.startsWith('/assets/') || MIME[ext]) return c.text('Not found', 404);
     }
     const html = await readFile(join(root, 'index.html'), 'utf8').catch(() => null);
-    if (html === null) return c.text('Partwall is running, but its web page has not been built. Run "npm run build:web" and reload.', 503);
+    if (html === null) return c.text('putback is running, but its web page has not been built. Run "npm run build:web" and reload.', 503);
     return c.body(html, 200, { 'Content-Type': MIME['.html']!, 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp(html) });
   };
 }

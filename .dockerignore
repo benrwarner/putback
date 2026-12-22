@@ -4,6 +4,7 @@ data
 .git
 test
 docs
+site
 deploy/*
 !deploy/entrypoint.sh
 .env

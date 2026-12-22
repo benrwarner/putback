@@ -1,15 +1,15 @@
 {
-  "name": "partwall",
+  "name": "putback",
   "version": "0.1.0",
   "description": "Self-hosted parts inventory with a glanceable wall view and an MCP server for your agents",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/benrwarner/partwall.git"
+    "url": "git+https://github.com/benrwarner/putback.git"
   },
   "type": "module",
   "bin": {
-    "partwall": "dist/server/cli.js"
+    "putback": "dist/server/cli.js"
   },
   "engines": {
     "node": ">=22"

@@ -85,7 +85,7 @@ async function create(o: Options): Promise<BlobStore> {
   if (!/^https?:$/.test(u.protocol)) throw new AppError('invalid', 'The WebDAV address must start with http:// or https://.');
   // fetch refuses addresses with a login in them, and they would end up in error messages
   const user = str(o, 'username') || decodeURIComponent(u.username), password = String(o.password ?? '') || decodeURIComponent(u.password);
-  const folder = str(o, 'folder', 'Partwall').split('/').filter(Boolean);
+  const folder = str(o, 'folder', 'putback').split('/').filter(Boolean);
   if (folder.some((s) => s === '..' || s === '.')) throw new AppError('invalid', 'The folder name may not contain "..".');
   return new WebdavBlobs(`${u.origin}${u.pathname.replace(/\/+$/, '')}`, folder, user, password);
 }
@@ -95,7 +95,7 @@ export const webdav: BlobDef = {
   description: 'A folder in Nextcloud, ownCloud, a NAS or any WebDAV server.',
   options: [
     { key: 'url', label: 'Address', type: 'url', required: true, placeholder: 'https://cloud.example.com/remote.php/dav/files/your-name', help: 'In Nextcloud: Files, Files settings, WebDAV.' },
-    { key: 'folder', label: 'Folder', type: 'text', default: 'Partwall', help: 'Created if it does not exist.' },
+    { key: 'folder', label: 'Folder', type: 'text', default: 'putback', help: 'Created if it does not exist.' },
     { key: 'username', label: 'User name', type: 'text' },
     { key: 'password', label: 'Password', type: 'secret', help: 'For Nextcloud use an app password (Settings, Security).' },
   ],

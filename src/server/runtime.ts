@@ -156,7 +156,7 @@ export class Runtime {
   /* ---------- main store ---------- */
   private async storeOptions(p: Placement, def: StoreDef): Promise<Options> {
     const url = this.env.databaseUrl;
-    return resolveOptions(def, url && this.env.locked.get('storage.adapter') === 'PARTWALL_DATABASE_URL' && p.adapter === def.id ? { ...p.options, ...optionsForUrl(def, url) } : p.options);
+    return resolveOptions(def, url && this.env.locked.get('storage.adapter') === 'PUTBACK_DATABASE_URL' && p.adapter === def.id ? { ...p.options, ...optionsForUrl(def, url) } : p.options);
   }
   async openStore(adapter: string, given: Options, o: { init: boolean; resolved?: boolean } = { init: true }): Promise<Store> {
     const def = await this.def('store', adapter), options = o.resolved ? given : resolveOptions(def, given);
@@ -190,7 +190,7 @@ export class Runtime {
       if (this.stopped || mine !== this.attempt) return;
       const wait = this.retryMs; this.retryMs = Math.min(wait * 2, 30_000);
       this.storeStatus = { state: 'error', detail: message(e) };
-      this.db.offline = `Your inventory cannot be reached right now. ${message(e)} Partwall keeps trying.`;
+      this.db.offline = `Your inventory cannot be reached right now. ${message(e)} putback keeps trying.`;
       this.log.warn(`${message(e)} Trying again in ${Math.round(wait / 1000)} s.`);
       this.retry = setTimeout(() => void this.connect(), wait);
       this.retry.unref();
@@ -341,7 +341,7 @@ export class Runtime {
   /** Refuses a change to something the environment fixes, unless it is not really a change. */
   private lockCheck(path: string, changed: boolean) {
     const by = this.env.locked.get(path);
-    if (by && changed) throw new AppError('conflict', `This is fixed by ${by}. Change it there and restart Partwall.`, { path });
+    if (by && changed) throw new AppError('conflict', `This is fixed by ${by}. Change it there and restart putback.`, { path });
     return !by;
   }
 
@@ -387,7 +387,7 @@ export class Runtime {
     await this.reconfigure();
   }
   private placeLocked(path: 'storage' | 'files') {
-    for (const [k, by] of this.env.locked) if (k.startsWith(`${path}.`)) throw new AppError('conflict', `This is fixed by ${by}. Change it there and restart Partwall.`, { path });
+    for (const [k, by] of this.env.locked) if (k.startsWith(`${path}.`)) throw new AppError('conflict', `This is fixed by ${by}. Change it there and restart putback.`, { path });
   }
 
   /* ---------- moving to another place ---------- */

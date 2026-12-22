@@ -25,7 +25,7 @@ export function imageExt(d: Uint8Array): 'jpg' | 'png' | 'webp' | 'gif' | null {
 export function checkImage(d: Uint8Array, declared = ''): 'jpg' | 'png' | 'webp' | 'gif' {
   if (d.length > MAX_IMAGE) throw tooBig(MAX_IMAGE);
   const ext = imageExt(d), type = declared.split(';')[0]!.trim().toLowerCase().replace('image/jpg', 'image/jpeg');
-  if (!ext) throw new AppError('invalid', 'That is not a photo Partwall can use. Pick a JPEG, PNG, WebP or GIF.');
+  if (!ext) throw new AppError('invalid', 'That is not a photo putback can use. Pick a JPEG, PNG, WebP or GIF.');
   if (type.startsWith('image/') && type !== TYPES[ext]) throw new AppError('invalid', `That file says it is ${type} but it is really ${TYPES[ext]}. Save it again and retry.`);
   return ext;
 }

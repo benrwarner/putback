@@ -46,7 +46,7 @@ const BUCKET = /^(bucket|bin|drawer)\s*[#:.-]?\s*(\S.*)$/i;
 const FIELD = 80;
 
 /**
- * Other apps nest places as deep as you like; Partwall has a shelf and a bucket. The innermost place becomes the bucket
+ * Other apps nest places as deep as you like; putback has a shelf and a bucket. The innermost place becomes the bucket
  * and everything around it the shelf: Garage / Shelf 2 / Bin 14 is shelf "Garage / Shelf 2", bucket "14".
  */
 export function shelfAndBucket(path: string[]): { shelf?: string; bucket?: string } {

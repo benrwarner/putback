@@ -11,12 +11,12 @@ const bearer = (t = TOKEN) => ({ authorization: `Bearer ${t}` });
 describe('access token', () => {
   it('is open without one', async () => {
     const { call } = await boot();
-    expect((await call('GET', '/app')).json).toMatchObject({ authRequired: false, authed: true, setupDone: false, name: 'Partwall' });
+    expect((await call('GET', '/app')).json).toMatchObject({ authRequired: false, authed: true, setupDone: false, name: 'putback' });
     expect((await call('GET', '/parts')).status).toBe(200);
   });
 
   it('protects everything but /app, /login and /healthz', async () => {
-    const { call, raw } = await boot({ PARTWALL_TOKEN: TOKEN, PARTWALL_FEATURES: '+metrics,+library,+models3d' });
+    const { call, raw } = await boot({ PUTBACK_TOKEN: TOKEN, PUTBACK_FEATURES: '+metrics,+library,+models3d' });
     for (const p of ['/parts', '/summary', '/setup', '/events', '/export.json', '/files/images/a.png', '/movements', '/lookup?id=C1', '/library', '/nothing']) expect((await call('GET', p)).status, p).toBe(401);
     for (const p of ['/parts', '/sample', '/restore', '/setup/test', '/setup/storage', '/import']) expect((await call('POST', p, {})).status, p).toBe(401);
     expect((await raw('GET', '/healthz')).status).toBe(200);
@@ -31,7 +31,7 @@ describe('access token', () => {
   });
 
   it('logs in with a cookie that scripts cannot read, and forgets it when the token changes', async () => {
-    const dir = tempDir(), a = await boot({ PARTWALL_TOKEN: TOKEN, PARTWALL_DATA_DIR: dir });
+    const dir = tempDir(), a = await boot({ PUTBACK_TOKEN: TOKEN, PUTBACK_DATA_DIR: dir });
     expect((await a.call('POST', '/login', { token: 'nope' })).status).toBe(401);
     const r = await a.call('POST', '/login', { token: TOKEN }), set = r.headers.get('set-cookie')!;
     expect(set).toMatch(/HttpOnly/i); expect(set).toMatch(/SameSite=Strict/i); expect(set).not.toContain(TOKEN); expect(set).not.toMatch(/Secure/i);
@@ -39,13 +39,13 @@ describe('access token', () => {
     const cookie = set.split(';')[0]!;
     expect((await a.call('GET', '/parts', undefined, { cookie })).status).toBe(200);
     expect((await a.call('GET', '/parts', undefined, { cookie: `${cookie}x` })).status).toBe(401);
-    expect((await (await boot({ PARTWALL_TOKEN: TOKEN, PARTWALL_DATA_DIR: dir })).call('GET', '/parts', undefined, { cookie })).status).toBe(200);
-    expect((await (await boot({ PARTWALL_TOKEN: 'another-one', PARTWALL_DATA_DIR: dir })).call('GET', '/parts', undefined, { cookie })).status).toBe(401);
+    expect((await (await boot({ PUTBACK_TOKEN: TOKEN, PUTBACK_DATA_DIR: dir })).call('GET', '/parts', undefined, { cookie })).status).toBe(200);
+    expect((await (await boot({ PUTBACK_TOKEN: 'another-one', PUTBACK_DATA_DIR: dir })).call('GET', '/parts', undefined, { cookie })).status).toBe(401);
   });
 
   it('accepts a hash or a file, and slows down guessing', async () => {
     const file = join(tempDir(), 'token'); writeFileSync(file, `${await hashToken(TOKEN)}\n`);
-    const { call } = await boot({ PARTWALL_TOKEN_FILE: file });
+    const { call } = await boot({ PUTBACK_TOKEN_FILE: file });
     expect((await call('GET', '/parts', undefined, bearer())).status).toBe(200);
     for (let i = 0; i < 20; i++) await call('GET', '/parts', undefined, bearer(`guess-${i}`));
     expect((await call('GET', '/parts', undefined, bearer('guess-more'))).json.error.message).toContain('Too many');
@@ -72,7 +72,7 @@ describe('access token', () => {
 
 describe('requests from other websites', () => {
   it('are refused when they would change something', async () => {
-    const { call, raw } = await boot({ PARTWALL_PUBLIC_URL: 'https://parts.example.com' });
+    const { call, raw } = await boot({ PUTBACK_PUBLIC_URL: 'https://parts.example.com' });
     const post = (origin: string, more = {}) => call('POST', '/projects', { name: `P ${Math.random()}` }, { origin, ...more });
     expect((await post('https://evil.example')).status).toBe(403);
     expect((await post('null')).status).toBe(403);
@@ -111,7 +111,7 @@ describe('uploads', () => {
   });
 
   it('refuses svg, mismatched types, oversize files and unknown parts', async () => {
-    const { call, part, f } = await boot({ PARTWALL_FEATURES: '+models3d' });
+    const { call, part, f } = await boot({ PUTBACK_FEATURES: '+models3d' });
     const p = await part(), at = `/parts/${p.id}/image`;
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
     expect((await call('PUT', at, svg, { 'content-type': 'image/svg+xml' })).status).toBe(400);

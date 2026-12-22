@@ -41,7 +41,7 @@ async function exercise(on: FeatureId[]) {
 async function rss(on: FeatureId[]): Promise<number> {
   const dir = mkdtempSync(join(tmpdir(), 'pw-cost-'));
   const features = FEATURE_IDS.map((f) => (on.includes(f) ? `+${f}` : `-${f}`)).join(',');
-  const p = spawn('node', ['--max-semi-space-size=1', 'dist/server/cli.js', 'serve'], { env: { ...process.env, PARTWALL_DATA_DIR: dir, PARTWALL_PORT: String(PORT), PARTWALL_HOST: '127.0.0.1', PARTWALL_FEATURES: features }, stdio: 'ignore' });
+  const p = spawn('node', ['--max-semi-space-size=1', 'dist/server/cli.js', 'serve'], { env: { ...process.env, PUTBACK_DATA_DIR: dir, PUTBACK_PORT: String(PORT), PUTBACK_HOST: '127.0.0.1', PUTBACK_FEATURES: features }, stdio: 'ignore' });
   try {
     for (let i = 0; ; i++) { try { if ((await fetch(`${base}/healthz`)).ok) break; } catch { /* starting */ } if (i > 100) throw new Error('server did not start'); await sleep(100); }
     await exercise(on);

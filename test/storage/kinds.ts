@@ -7,7 +7,7 @@ import type { AdapterContext, Options, Store } from '../../src/core/adapters.js'
 import { STORES } from '../../src/storage/index.js';
 
 export const log = { info() {}, warn() {}, error() {} };
-export const tempDir = () => mkdtempSync(join(tmpdir(), 'partwall-'));
+export const tempDir = () => mkdtempSync(join(tmpdir(), 'putback-'));
 export const openStore = async (id: string, options: Options, dataDir: string): Promise<Store> => STORES.find((s) => s.id === id)!.create(options, { dataDir, log } satisfies AdapterContext);
 
 export interface Kind { name: string; id: string; options: Options; /** two processes may use it at once */ shared: boolean }
@@ -15,10 +15,10 @@ export interface Kind { name: string; id: string; options: Options; /** two proc
 /**
  * Databases to run the suite against. SQLite, JSON and a libSQL file always run. Postgres runs when its programs are
  * installed. The rest need a server: point these at an EMPTY database, the tests erase everything in it.
- *   PARTWALL_TEST_POSTGRES_URL  PARTWALL_TEST_MYSQL_URL  PARTWALL_TEST_LIBSQL_URL (+ PARTWALL_TEST_LIBSQL_TOKEN)
+ *   PUTBACK_TEST_POSTGRES_URL  PUTBACK_TEST_MYSQL_URL  PUTBACK_TEST_LIBSQL_URL (+ PUTBACK_TEST_LIBSQL_TOKEN)
  */
 export function kinds(): Kind[] {
-  const { PARTWALL_TEST_POSTGRES_URL: pg, PARTWALL_TEST_MYSQL_URL: my, PARTWALL_TEST_LIBSQL_URL: lib, PARTWALL_TEST_LIBSQL_TOKEN: token } = process.env;
+  const { PUTBACK_TEST_POSTGRES_URL: pg, PUTBACK_TEST_MYSQL_URL: my, PUTBACK_TEST_LIBSQL_URL: lib, PUTBACK_TEST_LIBSQL_TOKEN: token } = process.env;
   const url = pg ?? localPostgres()?.url;
   return [
     { name: 'sqlite', id: 'sqlite', options: {}, shared: true },
@@ -36,7 +36,7 @@ function localPostgres(): { bin: string; url: string } | null {
   const root = '/usr/lib/postgresql';
   const bin = existsSync(root) ? readdirSync(root).map((v) => join(root, v, 'bin')).find((b) => existsSync(join(b, 'initdb'))) : undefined;
   if (!bin || (process.getuid?.() === 0 && !postgresUser())) return null;
-  return { bin, url: `postgres://partwall:test%20pass@127.0.0.1:${PG_PORT}/partwall` };
+  return { bin, url: `postgres://putback:test%20pass@127.0.0.1:${PG_PORT}/putback` };
 }
 /** Postgres refuses to run as root */
 function postgresUser(): { uid: number; gid: number } | null {
@@ -46,7 +46,7 @@ const answers = (port: number) => new Promise<boolean>((done) => { const s = con
 
 export async function startPostgres(): Promise<(() => Promise<void>) | null> {
   const local = localPostgres();
-  if (!local || process.env.PARTWALL_TEST_POSTGRES_URL) return null;
+  if (!local || process.env.PUTBACK_TEST_POSTGRES_URL) return null;
   if (await answers(PG_PORT)) throw new Error(`Port ${PG_PORT} is taken, so the test database cannot start.`);
   const as = process.getuid?.() === 0 ? postgresUser() : null;
   const dir = tempDir();
@@ -60,8 +60,8 @@ export async function startPostgres(): Promise<(() => Promise<void>) | null> {
     try { run('pg_isready', ['-h', '127.0.0.1', '-p', String(PG_PORT)]); break; } catch (e) { if (n > 100) throw e; await new Promise((r) => setTimeout(r, 100)); }
   }
   const sql = (q: string) => run('psql', ['-h', '127.0.0.1', '-p', String(PG_PORT), '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', q]);
-  sql("CREATE ROLE partwall LOGIN PASSWORD 'test pass'");
-  sql('CREATE DATABASE partwall OWNER partwall');
+  sql("CREATE ROLE putback LOGIN PASSWORD 'test pass'");
+  sql('CREATE DATABASE putback OWNER putback');
   return async () => {
     const gone = new Promise((r) => server.once('exit', r));
     server.kill('SIGINT');

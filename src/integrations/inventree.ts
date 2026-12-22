@@ -65,7 +65,7 @@ function toRow(p: Part, stock: Stock[], places: Map<number, string>): ImportRow 
   const at = new Map<number | null, number>();
   for (const x of stock) at.set(x.location, (at.get(x.location) ?? 0) + Number(x.quantity));
   const total = [...at.values()].reduce((a, b) => a + b, 0);
-  // Partwall keeps a part in one drawer: take the place that holds the most and mention the others.
+  // putback keeps a part in one drawer: take the place that holds the most and mention the others.
   const [main, ...others] = [...at].filter(([pk]) => pk !== null).sort((a, b) => b[1] - a[1]);
   const path = places.get(main?.[0] ?? p.default_location ?? -1) ?? '';
   const mpn = stock.find((x) => x.MPN)?.MPN ?? '';

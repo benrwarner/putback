@@ -36,22 +36,22 @@ describe('MQTT', () => {
     const r = await service.createPart({ name: '10k resistor', quantity: 50, lowAt: 10, shelf: '2', bucket: '14' }, you);
     const project = await service.createProject({ name: 'Weather station' });
     const c = await start(b, ctx);
-    await until(() => ha.last('partwall/summary'), 'summary');
-    expect(ha.last('partwall/status')).toBe('online');
-    expect(ha.last('partwall/summary')).toMatchObject({ units: 50, available: 50, inProjects: 0, low: 0, out: 0 });
+    await until(() => ha.last('putback/summary'), 'summary');
+    expect(ha.last('putback/status')).toBe('online');
+    expect(ha.last('putback/summary')).toMatchObject({ units: 50, available: 50, inProjects: 0, low: 0, out: 0 });
     expect(c.status()).toEqual({ state: 'ok' });
 
     await service.usePart(r.id, { quantity: 42, projectId: project.id }, claude);
-    await until(() => ha.last('partwall/summary').inProjects === 42, 'new state');
-    expect(ha.last('partwall/summary')).toMatchObject({ units: 50, available: 8, low: 1, out: 0 });
-    expect(ha.last('partwall/low')).toEqual({ parts: [{ name: '10k resistor', available: 8, shelf: '2', bucket: '14' }], total: 1 });
-    expect(await until(() => ha.last('partwall/last_movement')?.kind === 'used' && ha.last('partwall/last_movement'))).toMatchObject({ text: 'Claude took 42 x 10k resistor for Weather station', actor: 'Claude', available: 8 });
+    await until(() => ha.last('putback/summary').inProjects === 42, 'new state');
+    expect(ha.last('putback/summary')).toMatchObject({ units: 50, available: 8, low: 1, out: 0 });
+    expect(ha.last('putback/low')).toEqual({ parts: [{ name: '10k resistor', available: 8, shelf: '2', bucket: '14' }], total: 1 });
+    expect(await until(() => ha.last('putback/last_movement')?.kind === 'used' && ha.last('putback/last_movement'))).toMatchObject({ text: 'Claude took 42 x 10k resistor for Weather station', actor: 'Claude', available: 8 });
 
     // A Home Assistant that connects later still gets everything.
     const late = await listener(b);
-    await until(() => late.last('partwall/last_movement') && late.last('homeassistant/device/partwall/config'));
+    await until(() => late.last('putback/last_movement') && late.last('homeassistant/device/putback/config'));
     expect(late.seen.every((m) => m.retain)).toBe(true);
-    expect(late.last('homeassistant/device/partwall/config')).toEqual(JSON.parse(JSON.stringify(discoveryPayload('partwall', ctx))));
+    expect(late.last('homeassistant/device/putback/config')).toEqual(JSON.parse(JSON.stringify(discoveryPayload('putback', ctx))));
   });
 
   it('uses only options Home Assistant documents', () => {
@@ -59,7 +59,7 @@ describe('MQTT', () => {
     // was also tried by hand with a real Home Assistant 2026.12, where all seven entities appeared.
     const common = ['platform', 'unique_id', 'name', 'icon', 'device_class', 'state_topic', 'value_template', 'json_attributes_topic'];
     const allowed: Record<string, string[]> = { sensor: [...common, 'unit_of_measurement', 'state_class'], binary_sensor: common };
-    const p = discoveryPayload('home/parts', { appName: 'Partwall', publicUrl: 'http://10.0.0.5:8480' });
+    const p = discoveryPayload('home/parts', { appName: 'putback', publicUrl: 'http://10.0.0.5:8480' });
     expect(Object.keys(p).sort()).toEqual(['availability', 'components', 'device', 'origin', 'state_topic']);
     expect(p.device).toMatchObject({ identifiers: ['home_parts'], configuration_url: 'http://10.0.0.5:8480' });
     expect(p.origin.name).toBeTruthy();
@@ -70,7 +70,7 @@ describe('MQTT', () => {
       expect(c.unique_id).toMatch(/^[a-zA-Z0-9_-]+$/);
     }
     expect(all.filter((c) => c.platform === 'binary_sensor')).toHaveLength(1);
-    expect(discoveryPayload('partwall', { appName: 'P', publicUrl: '' }).device).not.toHaveProperty('configuration_url');
+    expect(discoveryPayload('putback', { appName: 'P', publicUrl: '' }).device).not.toHaveProperty('configuration_url');
   });
 
   it('sends one update for a burst', async () => {
@@ -79,13 +79,13 @@ describe('MQTT', () => {
     const ha = await listener(b);
     const r = await service.createPart({ name: 'M3 nut', quantity: 100 }, you);
     await start(b, ctx);
-    await until(() => ha.last('partwall/summary'));
+    await until(() => ha.last('putback/summary'));
     await sleep(100);
-    const before = ha.count('partwall/summary');
+    const before = ha.count('putback/summary');
     for (let i = 0; i < 30; i++) await service.usePart(r.id, { quantity: 1 }, you);
-    await until(() => ha.last('partwall/summary').available === 70);
+    await until(() => ha.last('putback/summary').available === 70);
     await sleep(600);
-    expect(ha.count('partwall/summary') - before).toBeLessThanOrEqual(2);
+    expect(ha.count('putback/summary') - before).toBeLessThanOrEqual(2);
   });
 
   it('announces itself again when Home Assistant restarts', async () => {
@@ -93,11 +93,11 @@ describe('MQTT', () => {
     const { ctx } = context();
     const ha = await listener(b);
     await start(b, ctx, { discoveryPrefix: 'custom' });
-    await until(() => ha.last('custom/device/partwall/config'));
+    await until(() => ha.last('custom/device/putback/config'));
     await sleep(100);
     await ha.client.publishAsync('homeassistant/status', 'offline');
     await ha.client.publishAsync('homeassistant/status', 'online');
-    await until(() => ha.count('custom/device/partwall/config') === 2 && ha.count('partwall/summary') === 2, 'second announcement');
+    await until(() => ha.count('custom/device/putback/config') === 2 && ha.count('putback/summary') === 2, 'second announcement');
   });
 
   it('reports offline by last will when it dies, and by itself when it stops', async () => {
@@ -105,12 +105,12 @@ describe('MQTT', () => {
     const { ctx } = context();
     const c = await start(b, ctx);
     await until(() => c.status().state === 'ok');
-    const ha = await listener(b, 'partwall/status');
-    await until(() => ha.last('partwall/status') === 'online');
+    const ha = await listener(b, 'putback/status');
+    await until(() => ha.last('putback/status') === 'online');
     await c.stop();
-    await until(() => ha.last('partwall/status') === 'offline');
+    await until(() => ha.last('putback/status') === 'offline');
     await until(() => b.clients() === 1, 'socket closed');
-    expect((await listener(b, 'partwall/status').then(async (l) => { await until(() => l.seen.length); return l.seen[0]; }))).toMatchObject({ body: 'offline', retain: true });
+    expect((await listener(b, 'putback/status').then(async (l) => { await until(() => l.seen.length); return l.seen[0]; }))).toMatchObject({ body: 'offline', retain: true });
 
     const c2 = await start(b, ctx, { topic: 'second' });
     const ha2 = await listener(b, 'second/status');
@@ -131,9 +131,9 @@ describe('MQTT', () => {
     await service.usePart(p.id, {}, claude);
     const second = await broker({ port: first.port });
     const ha = await listener(second);
-    await until(() => ha.last('partwall/summary')?.available === 3, 'state after the outage');
-    expect(ha.last('partwall/status')).toBe('online');
-    expect(ha.seen.filter((m) => m.topic === 'partwall/events').map((m) => JSON.parse(m.body).type)).toEqual(['part.created', 'movement', 'movement']);
+    await until(() => ha.last('putback/summary')?.available === 3, 'state after the outage');
+    expect(ha.last('putback/status')).toBe('online');
+    expect(ha.seen.filter((m) => m.topic === 'putback/events').map((m) => JSON.parse(m.body).type)).toEqual(['part.created', 'movement', 'movement']);
     expect(c.status()).toEqual({ state: 'ok' });
   });
 
@@ -154,14 +154,14 @@ describe('MQTT', () => {
   it('says so when the login is wrong, and keeps trying', async () => {
     const b = await broker({ password: 'right' });
     const { ctx } = context();
-    const c = await start(b, ctx, { username: 'partwall', password: 'wrong' });
+    const c = await start(b, ctx, { username: 'putback', password: 'wrong' });
     await until(() => c.status().state === 'error');
     expect(c.status().detail).toMatch(/refused the login/);
-    await expect((await mqtt.create({ url: b.url, username: 'partwall', password: 'wrong' }, ctx)).test()).rejects.toThrow(/refused the login/);
-    const ha = await listener(b, 'partwall/test', { username: 'partwall', password: 'right' });
+    await expect((await mqtt.create({ url: b.url, username: 'putback', password: 'wrong' }, ctx)).test()).rejects.toThrow(/refused the login/);
+    const ha = await listener(b, 'putback/test', { username: 'putback', password: 'right' });
     const before = b.clients();
-    await expect((await mqtt.create({ url: b.url, username: 'partwall', password: 'right' }, ctx)).test()).resolves.toMatch(/Connected to 127/);
-    await until(() => ha.last('partwall/test') === 'Hello from Partwall');
+    await expect((await mqtt.create({ url: b.url, username: 'putback', password: 'right' }, ctx)).test()).resolves.toMatch(/Connected to 127/);
+    await until(() => ha.last('putback/test') === 'Hello from putback');
     await until(() => b.clients() <= before);
   });
 
@@ -170,16 +170,16 @@ describe('MQTT', () => {
     const { ctx, service } = context();
     const ha = await listener(b);
     const on = await start(b, ctx);
-    await until(() => ha.last('homeassistant/device/partwall/config'));
+    await until(() => ha.last('homeassistant/device/putback/config'));
     await service.createPart({ name: 'A', quantity: 1 }, you);
-    await until(() => ha.last('partwall/summary')?.units === 1);
-    expect(ha.count('partwall/events')).toBe(0);
+    await until(() => ha.last('putback/summary')?.units === 1);
+    expect(ha.count('putback/events')).toBe(0);
     await on.stop();
     await start(b, ctx, { discovery: false, events: 'true' });
-    await until(() => ha.seen.some((m) => m.topic === 'homeassistant/device/partwall/config' && m.body === ''));
+    await until(() => ha.seen.some((m) => m.topic === 'homeassistant/device/putback/config' && m.body === ''));
     await service.createPart({ name: 'B', quantity: 1 }, claude);
-    await until(() => ha.count('partwall/events') === 2);
-    expect(ha.last('partwall/events')).toMatchObject({ type: 'movement', movement: { partName: 'B', actor: 'Claude' }, part: { available: 1 } });
+    await until(() => ha.count('putback/events') === 2);
+    expect(ha.last('putback/events')).toMatchObject({ type: 'movement', movement: { partName: 'B', actor: 'Claude' }, part: { available: 1 } });
   });
 
   it('explains bad settings', async () => {

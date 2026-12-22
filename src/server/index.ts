@@ -14,10 +14,10 @@ export async function startServer(o: { env?: Env; log?: Logger; modules?: Partia
   const app = createApp(rt, o.webDir ? { webDir: o.webDir } : {});
   const { server, port } = await new Promise<{ server: Server; port: number }>((ok, no) => {
     const s = serve({ fetch: app.fetch, port: rt.env.port, hostname: rt.env.host }, (i) => ok({ server: s, port: i.port })) as Server;
-    s.once('error', (e: NodeJS.ErrnoException) => no(e.code === 'EADDRINUSE' ? new Error(`Port ${rt.env.port} is already in use. Stop the other program or set PARTWALL_PORT.`) : e));
+    s.once('error', (e: NodeJS.ErrnoException) => no(e.code === 'EADDRINUSE' ? new Error(`Port ${rt.env.port} is already in use. Stop the other program or set PUTBACK_PORT.`) : e));
   }).catch(async (e: unknown) => { await rt.stop(); throw e; });
-  log.info(`Partwall is ready at ${rt.env.publicUrl || `http://${rt.env.host === '0.0.0.0' ? 'localhost' : rt.env.host}:${port}`}`);
-  if (!rt.auth.required) log.warn('No access token is set: anyone on your network can change this inventory. Set PARTWALL_TOKEN or add one in settings.');
+  log.info(`putback is ready at ${rt.env.publicUrl || `http://${rt.env.host === '0.0.0.0' ? 'localhost' : rt.env.host}:${port}`}`);
+  if (!rt.auth.required) log.warn('No access token is set: anyone on your network can change this inventory. Set PUTBACK_TOKEN or add one in settings.');
 
   let stopping: Promise<void> | null = null;
   const stop = () => stopping ??= (async () => {

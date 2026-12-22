@@ -68,10 +68,10 @@ export function explainNetwork(e: unknown, t: Target): AppError | null {
 export function explainFile(e: unknown, path: string): unknown {
   if (e instanceof AppError) return e;
   const code = (e as { code?: string })?.code ?? '';
-  const who = process.getuid ? ` (Partwall runs as user id ${process.getuid()})` : '';
+  const who = process.getuid ? ` (putback runs as user id ${process.getuid()})` : '';
   const m: Record<string, string> = {
-    EACCES: `Partwall is not allowed to write to ${path}. Give its user access to that folder${who}.`,
-    EPERM: `Partwall is not allowed to write to ${path}. Give its user access to that folder${who}.`,
+    EACCES: `putback is not allowed to write to ${path}. Give its user access to that folder${who}.`,
+    EPERM: `putback is not allowed to write to ${path}. Give its user access to that folder${who}.`,
     EROFS: `${path} is on a read-only disk. Mount it with write access.`,
     ENOSPC: `The disk holding ${path} is full. Free some space and try again.`,
     ENOTDIR: `Part of ${path} is a file, not a folder. Pick another path.`,

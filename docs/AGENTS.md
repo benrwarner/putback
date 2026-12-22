@@ -1,12 +1,12 @@
 # Connect your agent
 
-Partwall has an MCP server built in at `/mcp`, on the same port as the web page. Any agent that speaks MCP can then find parts, take them, put them back and tell you which project has them. Every change shows on the wall with the agent's name.
+putback has an MCP server built in at `/mcp`, on the same port as the web page. Any agent that speaks MCP can then find parts, take them, put them back and tell you which project has them. Every change shows on the wall with the agent's name.
 
 Agent access is on by default. You can switch it off in settings.
 
 ## Set a token first
 
-Without a token, anyone who can reach Partwall can use it. If it is reachable from outside your home, set one: make a long random value and give it to Partwall as `PARTWALL_TOKEN`, or enter it in setup.
+Without a token, anyone who can reach putback can use it. If it is reachable from outside your home, set one: make a long random value and give it to putback as `PUTBACK_TOKEN`, or enter it in setup.
 
 ```
 openssl rand -hex 32
@@ -22,12 +22,12 @@ openssl rand -hex 32
 
 With a tunnel, always set a token. A Cloudflare Access login page in front of `/mcp` stops agents, because they cannot fill it in.
 
-The examples use `http://partwall:8480/mcp` and `YOUR_TOKEN`. Leave the header out if you did not set a token.
+The examples use `http://putback:8480/mcp` and `YOUR_TOKEN`. Leave the header out if you did not set a token.
 
 ## Claude Code
 
 ```
-claude mcp add --transport http --scope user partwall http://partwall:8480/mcp --header "Authorization: Bearer YOUR_TOKEN"
+claude mcp add --transport http --scope user putback http://putback:8480/mcp --header "Authorization: Bearer YOUR_TOKEN"
 ```
 
 `--scope user` makes it available in every folder. To share it through a repository instead, put this in `.mcp.json` and keep the token in an environment variable:
@@ -35,10 +35,10 @@ claude mcp add --transport http --scope user partwall http://partwall:8480/mcp -
 ```json
 {
   "mcpServers": {
-    "partwall": {
+    "putback": {
       "type": "http",
-      "url": "http://partwall:8480/mcp",
-      "headers": { "Authorization": "Bearer ${PARTWALL_TOKEN}" }
+      "url": "http://putback:8480/mcp",
+      "headers": { "Authorization": "Bearer ${PUTBACK_TOKEN}" }
     }
   }
 }
@@ -46,19 +46,19 @@ claude mcp add --transport http --scope user partwall http://partwall:8480/mcp -
 
 ## Claude Desktop
 
-Claude Desktop starts local servers over stdio, so it uses Partwall's bridge. The computer needs Node 22 or newer and a built copy of Partwall (`npm install`, then `npm run build`). It does not need to be the machine Partwall runs on.
+Claude Desktop starts local servers over stdio, so it uses putback's bridge. The computer needs Node 22 or newer and a built copy of putback (`npm install`, then `npm run build`). It does not need to be the machine putback runs on.
 
 Open Settings, Developer, Edit Config, and add:
 
 ```json
 {
   "mcpServers": {
-    "partwall": {
+    "putback": {
       "command": "node",
-      "args": ["/full/path/to/partwall/dist/server/cli.js", "mcp"],
+      "args": ["/full/path/to/putback/dist/server/cli.js", "mcp"],
       "env": {
-        "PARTWALL_URL": "http://partwall:8480/mcp",
-        "PARTWALL_TOKEN": "YOUR_TOKEN"
+        "PUTBACK_URL": "http://putback:8480/mcp",
+        "PUTBACK_TOKEN": "YOUR_TOKEN"
       }
     }
   }
@@ -67,7 +67,7 @@ Open Settings, Developer, Edit Config, and add:
 
 Quit Claude Desktop completely and open it again.
 
-**claude.ai in the browser and on your phone** connects from Anthropic's servers, so Partwall needs a public HTTPS address such as a Cloudflare tunnel; a Tailscale or home address will not work. Add it under Customize, Connectors. Partwall has no OAuth sign-in, so the token has to go under Request headers, which is in beta and not available on every account. If you do not see that section, use Claude Code or Claude Desktop. Do not remove the token to make it work: that opens your inventory to the internet.
+**claude.ai in the browser and on your phone** connects from Anthropic's servers, so putback needs a public HTTPS address such as a Cloudflare tunnel; a Tailscale or home address will not work. Add it under Customize, Connectors. putback has no OAuth sign-in, so the token has to go under Request headers, which is in beta and not available on every account. If you do not see that section, use Claude Code or Claude Desktop. Do not remove the token to make it work: that opens your inventory to the internet.
 
 ## Cursor
 
@@ -76,21 +76,21 @@ In `~/.cursor/mcp.json`, or `.cursor/mcp.json` inside a project:
 ```json
 {
   "mcpServers": {
-    "partwall": {
-      "url": "http://partwall:8480/mcp",
+    "putback": {
+      "url": "http://putback:8480/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
     }
   }
 }
 ```
 
-Cursor can also read the value from the environment with `${env:NAME}`. People have reported that names ending in `_TOKEN` or `_KEY` are not filled in, so pick a name such as `PARTWALL_AUTH`.
+Cursor can also read the value from the environment with `${env:NAME}`. People have reported that names ending in `_TOKEN` or `_KEY` are not filled in, so pick a name such as `PUTBACK_AUTH`.
 
 ## Anything else
 
 - **HTTP:** streamable HTTP at `/mcp` with the header `Authorization: Bearer YOUR_TOKEN`. MCP versions up to 2025-11-25. No session is kept, so nothing needs reconnecting after a restart.
-- **stdio:** run `node /full/path/to/partwall/dist/server/cli.js mcp` with `PARTWALL_URL` and `PARTWALL_TOKEN` in the environment.
-- **Name on the wall:** taken from what the client calls itself. To choose your own, add the header `X-Partwall-Actor: Bench tablet`.
+- **stdio:** run `node /full/path/to/putback/dist/server/cli.js mcp` with `PUTBACK_URL` and `PUTBACK_TOKEN` in the environment.
+- **Name on the wall:** taken from what the client calls itself. To choose your own, add the header `X-putback-Actor: Bench tablet`.
 
 ## Things to say
 
@@ -131,7 +131,7 @@ There is no tool for deleting. That stays in the web page.
 
 ## If it does not connect
 
-- **The token was not accepted:** the value must match Partwall's, with `Bearer ` in front of it in a header. For the bridge, give the token alone.
-- **Could not reach Partwall:** open `http://partwall:8480/healthz` on the same computer. If that fails too, it is the network or the address.
+- **The token was not accepted:** the value must match putback's, with `Bearer ` in front of it in a header. For the bridge, give the token alone.
+- **Could not reach putback:** open `http://putback:8480/healthz` on the same computer. If that fails too, it is the network or the address.
 - **No MCP endpoint:** the address should end in `/mcp`, and Agent access must be on.
-- **The bridge seems silent:** its messages go to stderr. Claude Desktop keeps them in `mcp-server-partwall.log`, in `~/Library/Logs/Claude` on a Mac and `%APPDATA%\Claude\logs` on Windows.
+- **The bridge seems silent:** its messages go to stderr. Claude Desktop keeps them in `mcp-server-putback.log`, in `~/Library/Logs/Claude` on a Mac and `%APPDATA%\Claude\logs` on Windows.

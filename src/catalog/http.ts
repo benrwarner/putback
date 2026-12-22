@@ -12,7 +12,7 @@ export async function fetchBytes(url: string, o: FetchOptions): Promise<Fetched>
   if (!/^https?:\/\//i.test(url)) throw new AppError('invalid', `${o.label} needs a web address that starts with http:// or https://.`);
   try {
     const res = await fetch(url, {
-      method: o.method ?? 'GET', headers: { 'user-agent': 'Partwall', accept: '*/*', ...o.headers },
+      method: o.method ?? 'GET', headers: { 'user-agent': 'putback', accept: '*/*', ...o.headers },
       ...(o.body !== undefined && { body: o.body }), signal: AbortSignal.timeout(o.timeoutMs ?? 10_000),
     });
     if (!res.ok && res.status !== 404) {

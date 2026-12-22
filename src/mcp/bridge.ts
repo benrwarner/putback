@@ -2,34 +2,34 @@ import { StreamableHTTPClientTransport, StreamableHTTPError } from '@modelcontex
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 
-const log = (msg: string) => { process.stderr.write(`partwall: ${msg}\n`); };
+const log = (msg: string) => { process.stderr.write(`putback: ${msg}\n`); };
 
 /** "http://pi:8480" and "http://pi:8480/mcp" both mean the same thing to the person typing it. */
 function endpoint(raw: string): URL {
   let u: URL;
-  try { u = new URL(raw); } catch { throw new Error(`"${raw}" is not an address. Use something like http://partwall.local:8480/mcp.`); }
-  if (!/^https?:$/.test(u.protocol)) throw new Error('The Partwall address must start with http:// or https://.');
+  try { u = new URL(raw); } catch { throw new Error(`"${raw}" is not an address. Use something like http://putback.local:8480/mcp.`); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('The putback address must start with http:// or https://.');
   if (u.pathname === '/') u.pathname = '/mcp';
   return u;
 }
 
 function explain(e: unknown, url: URL): string {
   if (e instanceof StreamableHTTPError) {
-    if (e.code === 401) return `Partwall at ${url.origin} did not accept the token. Check PARTWALL_TOKEN.`;
-    if (e.code === 403) return `Partwall at ${url.origin} refused the request. Check that agent access is switched on in its settings.`;
-    if (e.code === 404) return `There is no MCP endpoint at ${url.href}. Check the address, and that agent access is switched on in Partwall's settings.`;
+    if (e.code === 401) return `putback at ${url.origin} did not accept the token. Check PUTBACK_TOKEN.`;
+    if (e.code === 403) return `putback at ${url.origin} refused the request. Check that agent access is switched on in its settings.`;
+    if (e.code === 404) return `There is no MCP endpoint at ${url.href}. Check the address, and that agent access is switched on in putback's settings.`;
     if (e.code === -1) return `${url.href} answered with a web page, not with MCP. Check the address, and that no login page (such as Cloudflare Access) sits in front of it.`;
-    if (e.code && e.code >= 500) return `${url.origin} answered with error ${e.code}. Partwall may be starting up or stopped.`;
-    return `Partwall at ${url.origin} answered with an error: ${e.message}`;
+    if (e.code && e.code >= 500) return `${url.origin} answered with error ${e.code}. putback may be starting up or stopped.`;
+    return `putback at ${url.origin} answered with an error: ${e.message}`;
   }
   const err = e as { message?: string; cause?: { code?: string; message?: string } };
-  return `Could not reach Partwall at ${url.href} (${err.cause?.code ?? err.cause?.message ?? err.message ?? 'unknown error'}). Check that it is running and that this computer can reach that address.`;
+  return `Could not reach putback at ${url.href} (${err.cause?.code ?? err.cause?.message ?? err.message ?? 'unknown error'}). Check that it is running and that this computer can reach that address.`;
 }
 
 /**
- * For clients that only speak stdio: copies messages between this process and a remote Partwall, unchanged. The
+ * For clients that only speak stdio: copies messages between this process and a remote putback, unchanged. The
  * client's own `initialize` goes through, so the wall names the real client. stdout belongs to the protocol; every
- * word for people goes to stderr. Stays up when Partwall is away: each request is answered with the reason, and the
+ * word for people goes to stderr. Stays up when putback is away: each request is answered with the reason, and the
  * next one tries again. Resolves when the client closes stdin.
  */
 export async function runStdioBridge({ url, token }: { url: string; token?: string }): Promise<void> {

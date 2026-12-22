@@ -14,7 +14,7 @@ describe('first start', () => {
   it('needs no settings and shows the setup screen', async () => {
     const { call, dir } = await boot();
     const s = (await call('GET', '/setup')).json;
-    expect(s.config).toMatchObject({ setupDone: false, name: 'Partwall', storage: { adapter: 'sqlite' }, files: { adapter: 'disk' } });
+    expect(s.config).toMatchObject({ setupDone: false, name: 'putback', storage: { adapter: 'sqlite' }, files: { adapter: 'disk' } });
     expect(s.config.features).toMatchObject({ mcp: true, photos: true, models3d: false });
     expect(s.stores.map((x: any) => x.id)).toEqual(['sqlite', 'postgres']); expect(s.stores[0]).not.toHaveProperty('create');
     expect(s.status.storage.state).toBe('ok'); expect(s.locked).toEqual([]); expect(s.importers.map((x: any) => x.id)).toEqual(['csv', 'homebox', 'inventree']);
@@ -23,18 +23,18 @@ describe('first start', () => {
     expect(disk(dir)).toMatchObject({ setupDone: true, name: 'Bench' });
   });
   it('takes the preset from the environment', async () => {
-    expect((await boot({ PARTWALL_PRESET: 'light' })).rt.config.features).toMatchObject({ mcp: true, live: false, photos: false });
-    expect((await boot({ PARTWALL_PRESET: 'huge' })).rt.config.features.photos).toBe(true);
+    expect((await boot({ PUTBACK_PRESET: 'light' })).rt.config.features).toMatchObject({ mcp: true, live: false, photos: false });
+    expect((await boot({ PUTBACK_PRESET: 'huge' })).rt.config.features.photos).toBe(true);
   });
   it('refuses to start over when the config file is damaged', async () => {
     const dir = tempDir(); writeFileSync(join(dir, 'config.json'), '{oops');
-    await expect(new Runtime({ env: { PARTWALL_DATA_DIR: dir }, log: silentLog, modules: fakes().modules }).start()).rejects.toThrow(/not readable JSON/);
+    await expect(new Runtime({ env: { PUTBACK_DATA_DIR: dir }, log: silentLog, modules: fakes().modules }).start()).rejects.toThrow(/not readable JSON/);
   });
 });
 
 describe('features', () => {
   it('imports nothing for what is off, and answers 403 or 404', async () => {
-    const { call, raw, part, f, rt } = await boot({ PARTWALL_PRESET: 'light', PARTWALL_FEATURES: '-mcp' });
+    const { call, raw, part, f, rt } = await boot({ PUTBACK_PRESET: 'light', PUTBACK_FEATURES: '-mcp' });
     const p = await part();
     await call('POST', `/parts/${p.id}/use`, { quantity: 1 }); await call('GET', '/summary'); await raw('GET', '/healthz'); await call('DELETE', `/parts/${(await part()).id}`);
     const off: [string, string, object?][] = [
@@ -52,14 +52,14 @@ describe('features', () => {
   });
 
   it('turns on and off while running', async () => {
-    const { call, raw, part, rt, f } = await boot({ PARTWALL_PRESET: 'light' });
+    const { call, raw, part, rt, f } = await boot({ PUTBACK_PRESET: 'light' });
     const p = await part();
     expect((await call('PUT', `/parts/${p.id}/image`, PNG)).status).toBe(403);
     const on = await call('PUT', '/setup', { features: { photos: true, lookup: true, connections: true, metrics: true, live: true }, connections: [hook()] });
     expect(on.json.connections.map((x: any) => x.id)).toEqual(['webhook']); expect(on.json.status.connections.h1.state).toBe('ok');
     expect((await call('PUT', `/parts/${p.id}/image`, PNG)).status).toBe(200);
     expect((await call('GET', '/lookup?id=C25804')).json.results).toHaveLength(1);
-    expect(await (await raw('GET', '/metrics')).text()).toContain('partwall');
+    expect(await (await raw('GET', '/metrics')).text()).toContain('putback');
     await call('POST', `/parts/${p.id}/use`, { quantity: 1 });
     await until(() => f.connections[0]!.events.some((e) => e.type === 'movement'));
 
@@ -108,7 +108,7 @@ describe('secrets and fixed settings', () => {
 
   it('lets the environment win and says so', async () => {
     const secret = join(tempDir(), 'pw'); writeFileSync(secret, 'from-file\n');
-    const { call, dir, rt } = await boot({ PARTWALL_NAME: 'Workshop', PARTWALL_FEATURES: '+metrics,-photos', PARTWALL_STORAGE: 'postgres', PARTWALL_STORAGE_HOST: 'db', PARTWALL_STORAGE_PASSWORD_FILE: secret, PARTWALL_CATALOG_MOUSER_API_KEY: 'env-key', PARTWALL_TOKEN: 'environment-token' });
+    const { call, dir, rt } = await boot({ PUTBACK_NAME: 'Workshop', PUTBACK_FEATURES: '+metrics,-photos', PUTBACK_STORAGE: 'postgres', PUTBACK_STORAGE_HOST: 'db', PUTBACK_STORAGE_PASSWORD_FILE: secret, PUTBACK_CATALOG_MOUSER_API_KEY: 'env-key', PUTBACK_TOKEN: 'environment-token' });
     const auth = { authorization: 'Bearer environment-token' }, s = await call('GET', '/setup', undefined, auth);
     expect(s.json.locked.sort()).toEqual(['catalogs.mouser.options.apiKey', 'features.metrics', 'features.photos', 'name', 'storage.adapter', 'storage.options.host', 'storage.options.password', 'token']);
     expect(rt.config.storage).toEqual({ adapter: 'postgres', options: { host: 'db', password: 'from-file' } });
@@ -116,7 +116,7 @@ describe('secrets and fixed settings', () => {
     expect(s.text).not.toContain('from-file'); expect(s.text).not.toContain('env-key');
     const put = (b: object) => call('PUT', '/setup', b, auth);
     const no = await put({ name: 'Other' });
-    expect(no.status).toBe(409); expect(no.json.error.message).toContain('PARTWALL_NAME');
+    expect(no.status).toBe(409); expect(no.json.error.message).toContain('PUTBACK_NAME');
     for (const b of [{ features: { photos: true } }, { token: 'something-new' }, { catalogs: { mouser: { enabled: true, options: { apiKey: 'mine' } } } }]) expect((await put(b)).status).toBe(409);
     expect((await call('POST', '/setup/storage', { adapter: 'sqlite', options: {}, copy: false }, auth)).status).toBe(409);
     // sending everything back unchanged is fine, and env values are not written to disk
@@ -126,10 +126,10 @@ describe('secrets and fixed settings', () => {
   });
 
   it('reads database addresses', () => {
-    const at = (u: string) => readEnv({ PARTWALL_DATABASE_URL: u }, silentLog).storage!.adapter;
+    const at = (u: string) => readEnv({ PUTBACK_DATABASE_URL: u }, silentLog).storage!.adapter;
     expect([at('postgres://a/b'), at('postgresql://a/b'), at('mysql://a/b'), at('libsql://a'), at('file:/x/p.db')]).toEqual(['postgres', 'postgres', 'mysql', 'libsql', 'sqlite']);
     expect(() => at('oracle://a')).toThrow(/must start with/);
-    expect(() => readEnv({ PARTWALL_TOKEN_FILE: '/nope' }, silentLog)).toThrow(/could not be read/);
+    expect(() => readEnv({ PUTBACK_TOKEN_FILE: '/nope' }, silentLog)).toThrow(/could not be read/);
   });
 });
 
@@ -157,9 +157,9 @@ describe('moving to another place', () => {
   it('copies, checks and switches, leaving the old store as it was', async () => {
     const { call, part, f, dir, rt } = await boot();
     const p = await part(); await call('POST', `/parts/${p.id}/use`, { quantity: 3 });
-    const old = f.stores.get('sqlite:partwall.db')!, before = JSON.stringify(await old.tx((t) => t.listParts()));
+    const old = f.stores.get('sqlite:putback.db')!, before = JSON.stringify(await old.tx((t) => t.listParts()));
     let resets = 0; rt.service.on((e) => { if (e.type === 'reset') resets++; });
-    const r = await call('POST', '/setup/storage', { adapter: 'postgres', options: { url: 'postgres://u:pw@db/partwall' }, copy: true });
+    const r = await call('POST', '/setup/storage', { adapter: 'postgres', options: { url: 'postgres://u:pw@db/putback' }, copy: true });
     expect(r.status).toBe(200); expect(r.json.copied).toEqual({ parts: 1, projects: 0 }); expect(r.text).not.toContain('pw@'); expect(resets).toBe(1);
     expect(disk(dir).storage.adapter).toBe('postgres');
     await call('POST', `/parts/${p.id}/use`, { quantity: 1 });
@@ -225,7 +225,7 @@ describe('when something is down', () => {
 
 describe('catalog and 3D', () => {
   it('adds a looked-up part, and stores a found model with its source and license', async () => {
-    const f = fakes(), { call, raw } = await boot({ PARTWALL_PRESET: 'full' }, f);
+    const f = fakes(), { call, raw } = await boot({ PUTBACK_PRESET: 'full' }, f);
     expect((await call('GET', '/lookup?id=')).status).toBe(400);
     expect((await call('GET', '/lookup?id=C25804')).json.results.map((r: any) => r.provider)).toEqual(['library', 'lcsc']);
     expect((await call('GET', '/lookup/search?q=10k')).json.results).toHaveLength(1);
@@ -255,7 +255,7 @@ describe('live updates', () => {
     const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader(); let text = '';
     const read = async (what: string) => { while (!text.includes(what)) { const x = await reader.read(); if (x.done) return false; text += x.value; } return true; };
     await read('connected');
-    await call('POST', `/parts/${p.id}/use`, { quantity: 2 }, { 'x-partwall-actor': 'Claude' });
+    await call('POST', `/parts/${p.id}/use`, { quantity: 2 }, { 'x-putback-actor': 'Claude' });
     expect(await read('\n\n')).toBe(true); expect(await read('"kind":"used"')).toBe(true);
     expect(text).toContain('event: change\ndata: {"type":"movement"'); expect(text).toContain('"actor":"Claude"');
     expect(rt.events.size).toBe(1);
@@ -273,7 +273,7 @@ describe('plugins', () => {
     const dir = tempDir(); mkdirSync(join(dir, 'plugins'));
     writeFileSync(join(dir, 'plugins', 'a.mjs'), `export default { kind: 'importer', def: { id: 'mine', label: 'Mine', description: '', runs: 'local', options: [], create: async () => ({ preview: async () => [{ name: 'Bolt', quantity: 3 }] }) } };`);
     writeFileSync(join(dir, 'plugins', 'b.mjs'), 'throw new Error("boom")'); writeFileSync(join(dir, 'plugins', 'c.mjs'), 'export default 5');
-    const { call } = await boot({ PARTWALL_DATA_DIR: dir });
+    const { call } = await boot({ PUTBACK_DATA_DIR: dir });
     expect((await call('GET', '/setup')).json.importers.map((x: any) => x.id)).toContain('mine');
     expect((await call('POST', '/import/preview', { adapter: 'mine' })).json.rows).toEqual([{ name: 'Bolt', quantity: 3 }]);
     expect((await call('POST', '/setup/test', { kind: 'importer', adapter: 'mine', options: {} })).json).toEqual({ ok: true, message: 'Connected. 1 part found.' });

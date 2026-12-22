@@ -39,7 +39,7 @@ export function fileRoutes(api: Hono<AppEnv>, rt: Runtime) {
   api.get('/files/:key{.+}', async (c) => {
     const key = c.req.param('key');
     rt.feature(key.startsWith('models/') ? 'models3d' : 'photos');
-    if (!validKey(key)) throw new AppError('invalid', 'That is not a file name Partwall uses.');
+    if (!validKey(key)) throw new AppError('invalid', 'That is not a file name putback uses.');
     const f = await (await rt.files()).get(key);
     if (!f) throw new AppError('not_found', 'That file does not exist any more.');
     return c.body(f.data as Uint8Array<ArrayBuffer>, 200, {

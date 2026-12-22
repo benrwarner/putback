@@ -91,10 +91,10 @@ beforeEach(() => { dir = tempDir(); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const s3Options = (): Options => ({ endpoint: s3Server.url, bucket: 'parts', accessKeyId: KEY, secretAccessKey: SECRET, prefix: '/my parts/' });
-const davOptions = (): Options => ({ url: `${davServer.url}${dav.base}/`, folder: 'Partwall/My files', username: 'ben@home', password: 'app pass:é' });
+const davOptions = (): Options => ({ url: `${davServer.url}${dav.base}/`, folder: 'putback/My files', username: 'ben@home', password: 'app pass:é' });
 
 /* Real servers, when there are any: JSON options such as {"endpoint":"http://127.0.0.1:9000","bucket":"test",...} */
-const real = (['s3', 'webdav'] as const).flatMap((id) => { const v = process.env[`PARTWALL_TEST_${id.toUpperCase()}`]; return v ? [[`${id} (real server)`, id, () => JSON.parse(v) as Options] as const] : []; });
+const real = (['s3', 'webdav'] as const).flatMap((id) => { const v = process.env[`PUTBACK_TEST_${id.toUpperCase()}`]; return v ? [[`${id} (real server)`, id, () => JSON.parse(v) as Options] as const] : []; });
 const all = [['disk', 'disk', (): Options => ({})], ['s3', 's3', s3Options], ['webdav', 'webdav', davOptions], ...real] as const;
 
 it('offers every adapter in the contract', () => { expect(BLOBS.map((b) => b.id)).toEqual(['disk', 's3', 'webdav']); });
@@ -171,8 +171,8 @@ describe('what the WebDAV server sees', () => {
     dav.dirs.clear(); dav.dirs.add(dav.base);
     const b = await open('webdav', davOptions());
     await b.put('images/1.png', bytes(4), 'image/png');
-    expect([...dav.dirs]).toEqual([dav.base, `${dav.base}/Partwall`, `${dav.base}/Partwall/My%20files`, `${dav.base}/Partwall/My%20files/images`]);
-    expect(davServer.seen.findLast((r) => r.method === 'PUT')).toMatchObject({ path: `${dav.base}/Partwall/My%20files/images/1.png`, headers: { 'content-type': 'image/png' } });
+    expect([...dav.dirs]).toEqual([dav.base, `${dav.base}/putback`, `${dav.base}/putback/My%20files`, `${dav.base}/putback/My%20files/images`]);
+    expect(davServer.seen.findLast((r) => r.method === 'PUT')).toMatchObject({ path: `${dav.base}/putback/My%20files/images/1.png`, headers: { 'content-type': 'image/png' } });
     dav.dirs.clear(); dav.dirs.add(dav.base);
     await b.put('images/2.png', bytes(4), 'image/png');
     expect((await b.get('images/2.png'))?.data).toEqual(bytes(4));

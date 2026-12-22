@@ -27,24 +27,24 @@ const TYPES: Record<Dialect, { id: string; text: string; at: string; int: string
 /** Append only: never edit a migration that has shipped. MySQL cannot roll back DDL, so each must be safe to run twice. */
 const MIGRATIONS: ((t: (typeof TYPES)[Dialect]) => string[])[] = [
   (t) => [
-    `CREATE TABLE IF NOT EXISTS pw_parts (id ${t.id} NOT NULL PRIMARY KEY, name ${t.text} NOT NULL, category ${t.id} NOT NULL, part_number ${t.text} NOT NULL, shelf ${t.id} NOT NULL, bucket ${t.id} NOT NULL, quantity ${t.int} NOT NULL, low_at ${t.int} NOT NULL, created_at ${t.at} NOT NULL, updated_at ${t.at} NOT NULL, data ${t.text} NOT NULL)${t.end}`,
-    `CREATE TABLE IF NOT EXISTS pw_projects (id ${t.id} NOT NULL PRIMARY KEY, name ${t.text} NOT NULL, status ${t.id} NOT NULL, created_at ${t.at} NOT NULL, updated_at ${t.at} NOT NULL, data ${t.text} NOT NULL)${t.end}`,
-    `CREATE TABLE IF NOT EXISTS pw_allocations (id ${t.id} NOT NULL PRIMARY KEY, part_id ${t.id} NOT NULL, project_id ${t.id}, quantity ${t.int} NOT NULL, updated_at ${t.at} NOT NULL)${t.end}`,
+    `CREATE TABLE IF NOT EXISTS pb_parts (id ${t.id} NOT NULL PRIMARY KEY, name ${t.text} NOT NULL, category ${t.id} NOT NULL, part_number ${t.text} NOT NULL, shelf ${t.id} NOT NULL, bucket ${t.id} NOT NULL, quantity ${t.int} NOT NULL, low_at ${t.int} NOT NULL, created_at ${t.at} NOT NULL, updated_at ${t.at} NOT NULL, data ${t.text} NOT NULL)${t.end}`,
+    `CREATE TABLE IF NOT EXISTS pb_projects (id ${t.id} NOT NULL PRIMARY KEY, name ${t.text} NOT NULL, status ${t.id} NOT NULL, created_at ${t.at} NOT NULL, updated_at ${t.at} NOT NULL, data ${t.text} NOT NULL)${t.end}`,
+    `CREATE TABLE IF NOT EXISTS pb_allocations (id ${t.id} NOT NULL PRIMARY KEY, part_id ${t.id} NOT NULL, project_id ${t.id}, quantity ${t.int} NOT NULL, updated_at ${t.at} NOT NULL)${t.end}`,
     // seq is the order things were written in: the tiebreak for movements in the same millisecond
-    `CREATE TABLE IF NOT EXISTS pw_movements (seq ${t.seq}, id ${t.id} NOT NULL, at ${t.at} NOT NULL, kind ${t.id} NOT NULL, part_id ${t.id} NOT NULL, part_name ${t.text} NOT NULL, project_id ${t.id}, project_name ${t.text}, quantity ${t.int} NOT NULL, actor ${t.text} NOT NULL, note ${t.text} NOT NULL)${t.end}`,
-    'CREATE INDEX pw_allocations_part ON pw_allocations (part_id)',
-    'CREATE INDEX pw_allocations_project ON pw_allocations (project_id)',
-    'CREATE INDEX pw_movements_at ON pw_movements (at, seq)',
-    'CREATE INDEX pw_movements_part ON pw_movements (part_id, at)',
-    'CREATE INDEX pw_movements_project ON pw_movements (project_id, at)',
+    `CREATE TABLE IF NOT EXISTS pb_movements (seq ${t.seq}, id ${t.id} NOT NULL, at ${t.at} NOT NULL, kind ${t.id} NOT NULL, part_id ${t.id} NOT NULL, part_name ${t.text} NOT NULL, project_id ${t.id}, project_name ${t.text}, quantity ${t.int} NOT NULL, actor ${t.text} NOT NULL, note ${t.text} NOT NULL)${t.end}`,
+    'CREATE INDEX pb_allocations_part ON pb_allocations (part_id)',
+    'CREATE INDEX pb_allocations_project ON pb_allocations (project_id)',
+    'CREATE INDEX pb_movements_at ON pb_movements (at, seq)',
+    'CREATE INDEX pb_movements_part ON pb_movements (part_id, at)',
+    'CREATE INDEX pb_movements_project ON pb_movements (project_id, at)',
   ],
 ];
 
 const COLUMNS = {
-  pw_parts: ['id', 'name', 'category', 'part_number', 'shelf', 'bucket', 'quantity', 'low_at', 'created_at', 'updated_at', 'data'],
-  pw_projects: ['id', 'name', 'status', 'created_at', 'updated_at', 'data'],
-  pw_allocations: ['id', 'part_id', 'project_id', 'quantity', 'updated_at'],
-  pw_movements: ['id', 'at', 'kind', 'part_id', 'part_name', 'project_id', 'project_name', 'quantity', 'actor', 'note'],
+  pb_parts: ['id', 'name', 'category', 'part_number', 'shelf', 'bucket', 'quantity', 'low_at', 'created_at', 'updated_at', 'data'],
+  pb_projects: ['id', 'name', 'status', 'created_at', 'updated_at', 'data'],
+  pb_allocations: ['id', 'part_id', 'project_id', 'quantity', 'updated_at'],
+  pb_movements: ['id', 'at', 'kind', 'part_id', 'part_name', 'project_id', 'project_name', 'quantity', 'actor', 'note'],
 } as const;
 type Table = keyof typeof COLUMNS;
 const BATCH = 200;
@@ -65,7 +65,7 @@ class SqlTx implements StoreTx {
   private async write(table: Table, row: unknown[]) {
     const p = this.pending;
     // One statement may not touch the same id twice
-    if (p && (p.table !== table || p.rows.length >= BATCH || (table !== 'pw_movements' && p.rows.some((r) => r[0] === row[0])))) await this.flush();
+    if (p && (p.table !== table || p.rows.length >= BATCH || (table !== 'pb_movements' && p.rows.some((r) => r[0] === row[0])))) await this.flush();
     (this.pending ??= { table, rows: [] }).rows.push(row);
   }
   async flush() {
@@ -75,25 +75,25 @@ class SqlTx implements StoreTx {
     const cols = COLUMNS[p.table];
     const values = p.rows.map(() => `(${cols.map(() => '?').join(', ')})`).join(', ');
     const set = cols.slice(1);
-    const upsert = p.table === 'pw_movements' ? ''
+    const upsert = p.table === 'pb_movements' ? ''
       : this.dialect === 'mysql' ? ` ON DUPLICATE KEY UPDATE ${set.map((c) => `${c} = VALUES(${c})`).join(', ')}`
         : ` ON CONFLICT (id) DO UPDATE SET ${set.map((c) => `${c} = excluded.${c}`).join(', ')}`;
     await this.q(`INSERT INTO ${p.table} (${cols.join(', ')}) VALUES ${values}${upsert}`, p.rows.flat());
   }
   private async run(sql: string, params: unknown[] = []) { await this.flush(); return this.q(sql, params); }
 
-  async listParts() { return (await this.run('SELECT * FROM pw_parts ORDER BY created_at, id')).map(toPart); }
+  async listParts() { return (await this.run('SELECT * FROM pb_parts ORDER BY created_at, id')).map(toPart); }
   async getPart(id: string, opts: { lock?: boolean } = {}) {
-    const [r] = await this.run(`SELECT * FROM pw_parts WHERE id = ?${opts.lock && this.dialect !== 'sqlite' ? ' FOR UPDATE' : ''}`, [id]);
+    const [r] = await this.run(`SELECT * FROM pb_parts WHERE id = ?${opts.lock && this.dialect !== 'sqlite' ? ' FOR UPDATE' : ''}`, [id]);
     return r ? toPart(r) : null;
   }
-  putPart(p: Part) { return this.write('pw_parts', partRow(p)); }
-  async deletePart(id: string) { await this.run('DELETE FROM pw_parts WHERE id = ?', [id]); }
+  putPart(p: Part) { return this.write('pb_parts', partRow(p)); }
+  async deletePart(id: string) { await this.run('DELETE FROM pb_parts WHERE id = ?', [id]); }
 
-  async listProjects() { return (await this.run('SELECT * FROM pw_projects ORDER BY created_at, id')).map(toProject); }
-  async getProject(id: string) { const [r] = await this.run('SELECT * FROM pw_projects WHERE id = ?', [id]); return r ? toProject(r) : null; }
-  putProject(p: Project) { return this.write('pw_projects', projectRow(p)); }
-  async deleteProject(id: string) { await this.run('DELETE FROM pw_projects WHERE id = ?', [id]); }
+  async listProjects() { return (await this.run('SELECT * FROM pb_projects ORDER BY created_at, id')).map(toProject); }
+  async getProject(id: string) { const [r] = await this.run('SELECT * FROM pb_projects WHERE id = ?', [id]); return r ? toProject(r) : null; }
+  putProject(p: Project) { return this.write('pb_projects', projectRow(p)); }
+  async deleteProject(id: string) { await this.run('DELETE FROM pb_projects WHERE id = ?', [id]); }
 
   private where(f: { partId?: string; projectId?: string | null }) {
     const sql: string[] = [], params: unknown[] = [];
@@ -104,17 +104,17 @@ class SqlTx implements StoreTx {
   }
   async listAllocations(f: { partId?: string; projectId?: string | null } = {}) {
     const w = this.where(f);
-    return (await this.run(`SELECT * FROM pw_allocations${w.sql} ORDER BY updated_at, id`, w.params)).map(toAllocation);
+    return (await this.run(`SELECT * FROM pb_allocations${w.sql} ORDER BY updated_at, id`, w.params)).map(toAllocation);
   }
-  putAllocation(a: Allocation) { return this.write('pw_allocations', [a.id, a.partId, a.projectId, a.quantity, a.updatedAt]); }
-  async deleteAllocation(id: string) { await this.run('DELETE FROM pw_allocations WHERE id = ?', [id]); }
+  putAllocation(a: Allocation) { return this.write('pb_allocations', [a.id, a.partId, a.projectId, a.quantity, a.updatedAt]); }
+  async deleteAllocation(id: string) { await this.run('DELETE FROM pb_allocations WHERE id = ?', [id]); }
 
-  addMovement(m: Movement) { return this.write('pw_movements', [m.id, m.at, m.kind, m.partId, m.partName, m.projectId, m.projectName, m.quantity, m.actor, m.note]); }
+  addMovement(m: Movement) { return this.write('pb_movements', [m.id, m.at, m.kind, m.partId, m.partName, m.projectId, m.projectName, m.quantity, m.actor, m.note]); }
   async listMovements(f: { partId?: string; projectId?: string; limit?: number } = {}) {
     const w = this.where({ partId: f.partId || undefined, projectId: f.projectId || undefined });
     // Not a placeholder: drivers bind numbers as doubles, which LIMIT rejects on some servers
     const limit = Math.max(0, Math.trunc(Number(f.limit ?? 50)) || 0);
-    return (await this.run(`SELECT * FROM pw_movements${w.sql} ORDER BY at DESC, seq DESC LIMIT ${limit}`, w.params)).map(toMovement);
+    return (await this.run(`SELECT * FROM pb_movements${w.sql} ORDER BY at DESC, seq DESC LIMIT ${limit}`, w.params)).map(toMovement);
   }
 
   async clear() { for (const t of Object.keys(COLUMNS)) await this.run(`DELETE FROM ${t}`); }
@@ -126,26 +126,26 @@ export class SqlStore implements Store {
   async init() {
     const { dialect } = this.driver;
     // An up-to-date database needs no schema rights and no write lock
-    const seen = await this.driver.tx('read', async (q) => Number((await q('SELECT version FROM pw_meta WHERE id = 1'))[0]?.version)).catch((e) => { if (isConnectionError(e)) throw this.driver.explain(e); return NaN; });
+    const seen = await this.driver.tx('read', async (q) => Number((await q('SELECT version FROM pb_meta WHERE id = 1'))[0]?.version)).catch((e) => { if (isConnectionError(e)) throw this.driver.explain(e); return NaN; });
     if (seen === MIGRATIONS.length) return;
     await this.setup(() => this.driver.tx('write', async (q) => {
       // Two copies starting at once must not both migrate. MySQL commits on every DDL statement, so it needs a lock outside the transaction.
       if (dialect === 'postgres') await q('SELECT pg_advisory_xact_lock(84808480)');
-      if (dialect === 'mysql') await q("SELECT GET_LOCK('partwall_schema', 30)");
+      if (dialect === 'mysql') await q("SELECT GET_LOCK('putback_schema', 30)");
       try {
         const t = TYPES[dialect];
-        await q(`CREATE TABLE IF NOT EXISTS pw_meta (id ${t.int} NOT NULL PRIMARY KEY, version ${t.int} NOT NULL)${t.end}`);
-        await q(dialect === 'mysql' ? 'INSERT IGNORE INTO pw_meta (id, version) VALUES (1, 0)' : 'INSERT INTO pw_meta (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING');
-        const version = Number((await q('SELECT version FROM pw_meta WHERE id = 1'))[0]?.version);
-        if (version > MIGRATIONS.length) throw new AppError('unavailable', `This database was upgraded by a newer Partwall (format ${version}, this version knows ${MIGRATIONS.length}). Update Partwall, or point it at another database.`);
+        await q(`CREATE TABLE IF NOT EXISTS pb_meta (id ${t.int} NOT NULL PRIMARY KEY, version ${t.int} NOT NULL)${t.end}`);
+        await q(dialect === 'mysql' ? 'INSERT IGNORE INTO pb_meta (id, version) VALUES (1, 0)' : 'INSERT INTO pb_meta (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING');
+        const version = Number((await q('SELECT version FROM pb_meta WHERE id = 1'))[0]?.version);
+        if (version > MIGRATIONS.length) throw new AppError('unavailable', `This database was upgraded by a newer putback (format ${version}, this version knows ${MIGRATIONS.length}). Update putback, or point it at another database.`);
         for (let v = version; v < MIGRATIONS.length; v++) {
           for (const sql of MIGRATIONS[v]!(t)) {
             try { await q(sql); } catch (e) { if ((e as { code?: string }).code !== 'ER_DUP_KEYNAME') throw e; }
           }
-          await q('UPDATE pw_meta SET version = ? WHERE id = 1', [v + 1]);
+          await q('UPDATE pb_meta SET version = ? WHERE id = 1', [v + 1]);
         }
       } finally {
-        if (dialect === 'mysql') await q("SELECT RELEASE_LOCK('partwall_schema')").catch(() => {});
+        if (dialect === 'mysql') await q("SELECT RELEASE_LOCK('putback_schema')").catch(() => {});
       }
     }));
   }
@@ -156,9 +156,9 @@ export class SqlStore implements Store {
   tx<T>(fn: (t: StoreTx) => Promise<T>, opts: { readonly?: boolean } = {}): Promise<T> {
     const { driver } = this;
     return this.attempt(() => driver.tx(opts.readonly ? 'read' : 'write', async (q) => {
-      // One writer at a time across every Partwall process. Rules such as "project names are unique" and "no parts left
+      // One writer at a time across every putback process. Rules such as "project names are unique" and "no parts left
       // in a deleted project" span rows, so locking single rows would not be enough. SQLite's BEGIN IMMEDIATE does the same.
-      if (!opts.readonly && driver.dialect !== 'sqlite') await q('SELECT version FROM pw_meta WHERE id = 1 FOR UPDATE');
+      if (!opts.readonly && driver.dialect !== 'sqlite') await q('SELECT version FROM pb_meta WHERE id = 1 FOR UPDATE');
       const t = new SqlTx(q, driver.dialect);
       const out = await fn(t);
       await t.flush();

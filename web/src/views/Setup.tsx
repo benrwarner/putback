@@ -124,7 +124,7 @@ function General({ info, locked, save }: Ctl) {
     </section>
     <section className="set">
       <h2>Access token</h2>
-      <p>{app.authRequired ? 'People and agents need the token to get in.' : 'Anyone on your network can open Partwall and change stock. Set a token to lock it.'}</p>
+      <p>{app.authRequired ? 'People and agents need the token to get in.' : 'Anyone on your network can open putback and change stock. Set a token to lock it.'}</p>
       {locked('token') ? <p className="help">Set by the server’s environment.</p> : <form className="inline" onSubmit={(e) => {
         e.preventDefault();
         // The new token ends this browser's session, so sign in again with it straight away
@@ -146,7 +146,7 @@ function General({ info, locked, save }: Ctl) {
       <p>Add this as an MCP server in your agent{app.authRequired && ', with the token as a bearer token'}.</p>
       <CopyLine text={`${app.publicUrl || location.origin}/mcp`} />
     </section>}
-    <p className="quiet">Partwall {app.version}</p>
+    <p className="quiet">putback {app.version}</p>
   </>;
 }
 function CopyLine({ text }: { text: string }) {
@@ -346,7 +346,7 @@ function DataTab({ info }: Ctl) {
       <h2>Restore</h2>
       <Field label="Backup file">{(id) => <input id={id} type="file" accept=".json,application/json" onChange={async (e) => {
         setBad(''); setSnap(null);
-        try { const s = JSON.parse(await e.target.files![0]!.text()) as Snapshot; if (s.format !== 'partwall') throw 0; setSnap(s); } catch { setBad('That file is not a Partwall backup. Choose a file made with Download backup.'); }
+        try { const s = JSON.parse(await e.target.files![0]!.text()) as Snapshot; if (s.format !== 'putback') throw 0; setSnap(s); } catch { setBad('That file is not a putback backup. Choose a file made with Download backup.'); }
       }} />}</Field>
       {bad && <p className="error" role="alert">{bad}</p>}
       {snap && <><p>This replaces the {plural(parts.length, 'part')} here now with {plural(snap.parts.length, 'part')} from {new Date(snap.exportedAt).toLocaleString()}. It can’t be undone.</p><div className="row"><Busy on={busy} className="btn btn-danger" onClick={() => run(async () => { await api.restore(snap); setSnap(null); await reload(); }, 'Restored the backup')}>Replace everything</Busy><button type="button" className="btn btn-quiet" onClick={() => setSnap(null)}>Cancel</button></div></>}

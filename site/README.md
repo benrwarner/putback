@@ -1,0 +1,14 @@
+# The putback website
+
+One static page built with React and Motion. The drawers use the app's own icons and the cost switches use its measured figures, so both follow the app.
+
+`npm install && npm run dev` to work on it.
+
+It runs as a Cloudflare Worker called `putback`, built from this folder on every push:
+
+| Setting | Value |
+|---|---|
+| Root directory | `site` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Build variable | `SITE_URL`, the full address, so shared links show their picture |

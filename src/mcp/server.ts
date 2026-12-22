@@ -36,7 +36,7 @@ export interface Tools {
   run<T extends { message: string }>(fn: () => Promise<T>): Promise<CallToolResult>;
 }
 
-const INSTRUCTIONS = `Partwall keeps a person's physical parts: what they own, which drawer it is in, and which project it is in. People will talk casually ("grabbing two ESP32s for the weather station"); your job is to record exactly that.
+const INSTRUCTIONS = `putback keeps a person's physical parts: what they own, which drawer it is in, and which project it is in. People will talk casually ("grabbing two ESP32s for the weather station"); your job is to record exactly that.
 
 Words
 - owned: every unit, wherever it is. available: in the drawer right now, free to take. owned = available + in use.
@@ -57,13 +57,13 @@ Rules
 - If there are not enough, say so. Do not take a smaller number unless they agree.
 - After a change, tell the person the result, including the shelf and bucket when they need to go there.
 - Each call to use_part, return_part, restock_part or consume_part moves stock again. If a call timed out, check recent_activity before repeating it.
-- Parts and projects can only be deleted in the Partwall web page.`;
+- Parts and projects can only be deleted in the putback web page.`;
 
 /** `actor` is how the HTTP handler passes on a name; otherwise it comes from the client's own introduction. */
 export function createMcpServer(deps: McpDeps, actor?: () => string): McpServer {
   const url = deps.publicUrl();
   const server = new McpServer(
-    { name: 'partwall', title: deps.appName(), version: '0.1.0', ...(url && { websiteUrl: url }) },
+    { name: 'putback', title: deps.appName(), version: '0.1.0', ...(url && { websiteUrl: url }) },
     { instructions: INSTRUCTIONS, maxToolInputElements: 200 },
   );
   const { service } = deps;
@@ -84,7 +84,7 @@ export function createMcpServer(deps: McpDeps, actor?: () => string): McpServer 
         const say = (text: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text }] });
         if (e instanceof AppError || e instanceof NeedsAnswer) return say(e.message);
         console.error('[mcp] tool failed', e);
-        return say('Partwall ran into an unexpected problem. Check recent_activity to see whether the change was made; details are in the Partwall log.');
+        return say('putback ran into an unexpected problem. Check recent_activity to see whether the change was made; details are in the putback log.');
       }
     },
   };
@@ -103,7 +103,7 @@ function resources({ server, service }: Tools) {
   const found = async <T>(p: Promise<T>): Promise<T> => {
     try { return await p; } catch (e) { throw e instanceof AppError ? new McpError(ErrorCode.InvalidParams, e.message) : e; }
   };
-  server.registerResource('summary', 'partwall://summary', { title: 'Inventory summary', description: 'Totals for the whole inventory', mimeType: 'application/json' }, async (uri) => json(uri, await service.summary()));
-  server.registerResource('part', new ResourceTemplate('partwall://part/{id}', { list: undefined }), { title: 'Part', description: 'One part: stock, place, details and history', mimeType: 'application/json' }, async (uri, v) => json(uri, toPartDetail(await found(service.getPart(String(v.id))))));
-  server.registerResource('project', new ResourceTemplate('partwall://project/{id}', { list: undefined }), { title: 'Project', description: 'One project and the parts in it', mimeType: 'application/json' }, async (uri, v) => json(uri, toProjectDetail(await found(service.getProject(String(v.id))))));
+  server.registerResource('summary', 'putback://summary', { title: 'Inventory summary', description: 'Totals for the whole inventory', mimeType: 'application/json' }, async (uri) => json(uri, await service.summary()));
+  server.registerResource('part', new ResourceTemplate('putback://part/{id}', { list: undefined }), { title: 'Part', description: 'One part: stock, place, details and history', mimeType: 'application/json' }, async (uri, v) => json(uri, toPartDetail(await found(service.getPart(String(v.id))))));
+  server.registerResource('project', new ResourceTemplate('putback://project/{id}', { list: undefined }), { title: 'Project', description: 'One project and the parts in it', mimeType: 'application/json' }, async (uri, v) => json(uri, toProjectDetail(await found(service.getProject(String(v.id))))));
 }

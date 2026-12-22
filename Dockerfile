@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
-ENV NODE_ENV=production PARTWALL_DATA_DIR=/data PARTWALL_PORT=8480
+ENV NODE_ENV=production PUTBACK_DATA_DIR=/data PUTBACK_PORT=8480
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules

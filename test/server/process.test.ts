@@ -8,7 +8,7 @@ import { PNG, tempDir } from './helpers.js';
 const PORT = 8502, base = `http://127.0.0.1:${PORT}`, root = new URL('../../', import.meta.url).pathname;
 const running: ChildProcess[] = [];
 afterEach(async () => { for (const p of running.splice(0)) if (p.exitCode === null) { p.kill('SIGKILL'); await new Promise((r) => p.once('exit', r)); } });
-const envFor = (dir: string, env: Record<string, string>) => ({ PATH: process.env.PATH!, HOME: dir, PARTWALL_DATA_DIR: dir, PARTWALL_PORT: String(PORT), PARTWALL_HOST: '127.0.0.1', ...env });
+const envFor = (dir: string, env: Record<string, string>) => ({ PATH: process.env.PATH!, HOME: dir, PUTBACK_DATA_DIR: dir, PUTBACK_PORT: String(PORT), PUTBACK_HOST: '127.0.0.1', ...env });
 
 /** Starts the server; `imports()` lists every file and package it has loaded so far. */
 async function start(dir: string, env: Record<string, string> = {}, want = 200) {
@@ -29,7 +29,7 @@ const FOREIGN = /src\/(catalog|models|integrations|mcp|blobs)\/|node_modules\/(@
 
 describe('the real server', () => {
   it('with everything off, loads only the inventory; stops cleanly on SIGTERM', async () => {
-    const dir = tempDir(), s = await start(dir, { PARTWALL_PRESET: 'light' });
+    const dir = tempDir(), s = await start(dir, { PUTBACK_PRESET: 'light' });
     expect((await post('/sample')).status).toBe(201);
     const { parts } = await (await fetch(`${base}/api/v1/parts?status=available`)).json() as { parts: { id: string }[] };
     expect((await post(`/parts/${parts[0]!.id}/use`, { quantity: 1 })).status).toBe(200);
@@ -45,13 +45,13 @@ describe('the real server', () => {
     const { code, ms } = await s.stop();
     expect(code).toBe(0); expect(ms).toBeLessThan(4000);
     // and everything is still there after a restart
-    const again = await start(dir, { PARTWALL_PRESET: 'light' });
+    const again = await start(dir, { PUTBACK_PRESET: 'light' });
     expect(((await (await fetch(`${base}/api/v1/summary`)).json()) as { partTypes: number }).partTypes).toBe(parts.length ? 46 : 0);
     await again.stop();
   }, 60_000);
 
   it('with everything on: photos, live updates over the wire and a prompt stop with a page open', async () => {
-    const dir = tempDir(), s = await start(dir, { PARTWALL_PRESET: 'full', PARTWALL_CATALOG_LCSC_ENABLED: 'false' });
+    const dir = tempDir(), s = await start(dir, { PUTBACK_PRESET: 'full', PUTBACK_CATALOG_LCSC_ENABLED: 'false' });
     const part = await (await post('/parts', { name: 'Servo', quantity: 4 })).json() as { id: string };
     const events = await fetch(`${base}/api/v1/events`), reader = events.body!.pipeThrough(new TextDecoderStream()).getReader();
     await post(`/parts/${part.id}/use`, { quantity: 1 });
@@ -66,11 +66,11 @@ describe('the real server', () => {
 
   it('looks up, adds, lets an agent use it and moves to another store, all with the real modules', async () => {
     const dir = tempDir(); mkdirSync(join(dir, 'library')); writeFileSync(join(dir, 'library', 'mine.csv'), 'id,name,category,package\nBIN-7,Brass standoff,fastener,M3x10\n');
-    const s = await start(dir, { PARTWALL_PRESET: 'full', PARTWALL_CATALOG_LCSC_ENABLED: 'false' });
+    const s = await start(dir, { PUTBACK_PRESET: 'full', PUTBACK_CATALOG_LCSC_ENABLED: 'false' });
     const found = await (await fetch(`${base}/api/v1/lookup/search?q=standoff`)).json() as { results: object[] };
     expect(found.results).toHaveLength(1);
     const part = await (await post('/lookup/add', { part: found.results[0], quantity: 20, shelf: '4', bucket: '2' })).json() as { id: string };
-    const agent = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-partwall-actor': 'Claude' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'use_part', arguments: { part: 'Brass standoff', quantity: 3 } } }) });
+    const agent = await fetch(`${base}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-putback-actor': 'Claude' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'use_part', arguments: { part: 'Brass standoff', quantity: 3 } } }) });
     expect(await agent.text()).toContain('17');
     const png = Buffer.concat([PNG, Buffer.alloc(100)]);
     expect((await fetch(`${base}/api/v1/parts/${part.id}/image`, { method: 'PUT', body: png })).status).toBe(200);
@@ -84,7 +84,7 @@ describe('the real server', () => {
   }, 60_000);
 
   it('stays up while its database is not there yet', async () => {
-    const dir = tempDir(), s = await start(dir, { PARTWALL_DATABASE_URL: 'postgres://parts:sesame@127.0.0.1:1/parts' }, 503);
+    const dir = tempDir(), s = await start(dir, { PUTBACK_DATABASE_URL: 'postgres://parts:sesame@127.0.0.1:1/parts' }, 503);
     const setup = await (await fetch(`${base}/api/v1/setup`)).text();
     expect(setup).toContain('Could not reach 127.0.0.1:1'); expect(setup).not.toContain('sesame'); expect(s.log()).not.toContain('sesame'); expect(s.log()).toContain('Trying again');
     expect(cli(dir, ['healthcheck']).code).toBe(1);
@@ -98,7 +98,7 @@ describe('the command line', () => {
     await post('/sample');
     expect(cli(dir, ['healthcheck']).code).toBe(0);
     expect(cli(dir, ['export', backup]).out).toContain('Saved 46 parts and 4 projects');
-    expect(cli(dir, ['migrate', '--to', 'file:other.db']).err).toContain('Partwall is running');
+    expect(cli(dir, ['migrate', '--to', 'file:other.db']).err).toContain('putback is running');
     await s.stop();
     expect(cli(dir, ['healthcheck']).code).toBe(1);
 
@@ -108,7 +108,7 @@ describe('the command line', () => {
     expect(cli(fresh, ['restore', join(dir, 'config.json')]).code).toBe(1);
     const moved = cli(fresh, ['migrate', '--to', 'file:parts.json']);
     expect(moved.err).toBe(''); expect(moved.out).toContain('Copied 46 parts and 4 projects');
-    expect(existsSync(join(fresh, 'parts.json'))).toBe(true); expect(existsSync(join(fresh, 'partwall.db'))).toBe(true);
+    expect(existsSync(join(fresh, 'parts.json'))).toBe(true); expect(existsSync(join(fresh, 'putback.db'))).toBe(true);
     const csv = join(fresh, 'x.csv'); cli(fresh, ['export', csv]);
     expect(readFileSync(csv, 'utf8')).toContain('MG996R');
   }, 90_000);
@@ -117,7 +117,7 @@ describe('the command line', () => {
     const dir = tempDir();
     expect(cli(dir, ['hash-token'], {}, 'a-long-enough-token\n').out).toMatch(/^scrypt:[\w-]+:[\w-]+\n$/);
     expect(cli(dir, ['hash-token'], {}, '').out).toMatch(/Token .*\nscrypt:/);
-    expect(cli(dir, ['--help']).out).toContain('partwall migrate');
+    expect(cli(dir, ['--help']).out).toContain('putback migrate');
     const bad = cli(dir, ['dance']); expect(bad.code).toBe(1); expect(bad.err).toContain('no "dance" command');
   }, 60_000);
 });

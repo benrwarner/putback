@@ -77,7 +77,7 @@ function Actions({ p }: { p: PartDetail }) {
   const { projects, move, count, toast, reload } = useData();
   const [mode, setMode] = useState<Mode>(null);
   const [n, setN] = useState(1);
-  const [where, setWhere] = useState<string>(() => { try { return localStorage.getItem('partwall-project') ?? BENCH; } catch { return BENCH; } });
+  const [where, setWhere] = useState<string>(() => { try { return localStorage.getItem('putback-project') ?? BENCH; } catch { return BENCH; } });
   const [from, setFrom] = useState<string | null>(null);
   const [fresh, setFresh] = useState('');
   const [busy, setBusy] = useState(false);
@@ -98,7 +98,7 @@ function Actions({ p }: { p: PartDetail }) {
       try {
         if (target === 'new') { projectId = (await api.createProject({ name: fresh })).id; await reload(); }
         ok = await move('use', p, { quantity: n, projectId });
-        if (ok) { setWhere(projectId ?? BENCH); setFresh(''); try { localStorage.setItem('partwall-project', projectId ?? BENCH); } catch { /* only a convenience */ } }
+        if (ok) { setWhere(projectId ?? BENCH); setFresh(''); try { localStorage.setItem('putback-project', projectId ?? BENCH); } catch { /* only a convenience */ } }
       } catch (e) { toast(message(e), { tone: 'error' }); }
     } else if (mode === 'return') ok = await move('return', p, { quantity: Math.min(n, max!), projectId: outAt!.projectId });
     else if (mode === 'count') ok = await count(p, n);

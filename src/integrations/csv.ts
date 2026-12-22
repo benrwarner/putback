@@ -54,7 +54,7 @@ function unpackSpecs(s: string): Spec[] {
 
 type Field = 'name' | 'category' | 'partNumber' | 'manufacturer' | 'description' | 'package' | 'quantity' | 'lowAt' | 'shelf' | 'bucket' | 'location' | 'specs' | 'datasheetUrl' | 'notes' | 'externalId' | 'imageUrl';
 
-/** Lower case, letters and digits only. Best name first. Covers Partwall, Homebox, Part-DB, KiCad BOMs, LCSC, Mouser and DigiKey. */
+/** Lower case, letters and digits only. Best name first. Covers putback, Homebox, Part-DB, KiCad BOMs, LCSC, Mouser and DigiKey. */
 const HEADERS: Record<Field, string[]> = {
   name: ['name', 'partname', 'itemname', 'item', 'part', 'component', 'title', 'product', 'value'],
   category: ['category', 'type', 'kind', 'group', 'tags', 'labels'],

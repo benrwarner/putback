@@ -13,4 +13,4 @@ const TYPES: Record<string, string> = {
 /** Folders have no place for a content type. It follows from the extension; when it does not, it is kept in `<key>~type` (~ cannot occur in a key). */
 export const typeFor = (key: string): string => TYPES[key.slice(key.lastIndexOf('.') + 1)] ?? 'application/octet-stream';
 export const TYPE_SUFFIX = '~type';
-export const PROBE = 'partwall-check.txt';
+export const PROBE = 'putback-check.txt';

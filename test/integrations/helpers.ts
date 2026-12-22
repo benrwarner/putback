@@ -11,7 +11,7 @@ export function context(over: Partial<ConnectionContext> = {}) {
   const logs: string[] = [];
   const keep = (m: string) => { logs.push(m); };
   const ctx: ConnectionContext = {
-    service: new InventoryService(new MemoryStore()), publicUrl: 'http://192.168.1.20:8480', appName: 'Partwall', dataDir: '/nonexistent',
+    service: new InventoryService(new MemoryStore()), publicUrl: 'http://192.168.1.20:8480', appName: 'putback', dataDir: '/nonexistent',
     log: { info: keep, warn: keep, error: keep }, ...over,
   };
   return { ctx, logs, service: ctx.service };
@@ -61,15 +61,15 @@ export interface Broker { port: number; url: string; clients(): number; drop(): 
 
 /**
  * A broker on a real TCP port. By default a small one built on mqtt-packet (the parser mqtt.js itself uses).
- * Set PARTWALL_TEST_AEDES to the entry file of an installed `aedes` to run the same tests against that instead.
+ * Set PUTBACK_TEST_AEDES to the entry file of an installed `aedes` to run the same tests against that instead.
  */
 export async function startBroker(o: { port?: number; password?: string } = {}): Promise<Broker> {
   const sockets = new Set<Socket>();
-  const allowed = (user: unknown, pass: unknown) => !o.password || (user === 'partwall' && String(pass) === o.password);
+  const allowed = (user: unknown, pass: unknown) => !o.password || (user === 'putback' && String(pass) === o.password);
   let onSocket: (s: Socket) => void;
   let end = async () => {};
-  if (process.env.PARTWALL_TEST_AEDES) {
-    const { Aedes } = await import(pathToFileURL(process.env.PARTWALL_TEST_AEDES).href);
+  if (process.env.PUTBACK_TEST_AEDES) {
+    const { Aedes } = await import(pathToFileURL(process.env.PUTBACK_TEST_AEDES).href);
     const aedes = await Aedes.createBroker({
       authenticate: (_c: unknown, user: string, pass: Buffer, done: (e: Error | null, ok: boolean) => void) => done(allowed(user, pass) ? null : Object.assign(new Error('no'), { returnCode: 5 }), allowed(user, pass)),
     });

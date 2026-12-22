@@ -36,7 +36,7 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
     return r === 'ok';
   };
   const authed = async (c: Ctx) => rt.auth.validSession(getCookie(c, COOKIE)) || byToken(c, bearer(c));
-  const NEED = 'This Partwall is protected. Send its access token as "Authorization: Bearer <token>", or log in on the page.';
+  const NEED = 'This putback is protected. Send its access token as "Authorization: Bearer <token>", or log in on the page.';
 
   app.onError((e, c) => {
     if (e instanceof AppError) {
@@ -45,7 +45,7 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
     }
     rt.log.error(`${c.req.method} ${c.req.path} failed`, e);
     if (NETWORK.test(String((e as { code?: string }).code ?? ''))) return fail(c, 503, 'unavailable', 'Your inventory cannot be reached right now. Try again in a moment.');
-    return fail(c, 500, 'internal', 'Something went wrong in Partwall. The server log has the details.');
+    return fail(c, 500, 'internal', 'Something went wrong in putback. The server log has the details.');
   });
 
   app.use('*', async (c, next) => {
@@ -59,7 +59,7 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
   app.use('*', async (c, next) => {
     if (!rt.auth.required && c.req.path !== '/healthz') {
       const host = c.req.header('host') ?? new URL(c.req.url).host;
-      if (!homeHost(host) && host !== (rt.env.publicUrl && new URL(rt.env.publicUrl).host)) return fail(c, 403, 'forbidden', `Partwall does not know the address "${host}". Set PARTWALL_PUBLIC_URL to it, or set an access token (PARTWALL_TOKEN), then restart.`);
+      if (!homeHost(host) && host !== (rt.env.publicUrl && new URL(rt.env.publicUrl).host)) return fail(c, 403, 'forbidden', `putback does not know the address "${host}". Set PUTBACK_PUBLIC_URL to it, or set an access token (PUTBACK_TOKEN), then restart.`);
     }
     await next();
   });
@@ -71,14 +71,14 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
       let host = '';
       try { host = new URL(origin).host; } catch { /* "null" */ }
       const ours = [c.req.header('host') ?? new URL(c.req.url).host, c.req.header('x-forwarded-host')?.split(',')[0]?.trim(), rt.env.publicUrl && new URL(rt.env.publicUrl).host];
-      if (!host || !ours.includes(host)) return fail(c, 403, 'forbidden', 'This request came from another website and was refused. If you use a reverse proxy, set PARTWALL_PUBLIC_URL to the address you open.');
+      if (!host || !ours.includes(host)) return fail(c, 403, 'forbidden', 'This request came from another website and was refused. If you use a reverse proxy, set PUTBACK_PUBLIC_URL to the address you open.');
     }
     await next();
   });
 
   app.get('/healthz', async (c) => {
     const s = await rt.storageStatus();
-    return s.state === 'ok' ? c.json({ ok: true, version: VERSION }) : c.json({ ok: false, version: VERSION, message: 'The inventory storage cannot be reached. Partwall keeps trying; open its settings for details.' }, 503);
+    return s.state === 'ok' ? c.json({ ok: true, version: VERSION }) : c.json({ ok: false, version: VERSION, message: 'The inventory storage cannot be reached. putback keeps trying; open its settings for details.' }, 503);
   });
 
   app.get('/metrics', async (c) => {
@@ -91,9 +91,9 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
   let mcp: Promise<(req: Request, actorHint?: string) => Promise<Response>> | null = null;
   app.all('/mcp', async (c) => {
     if (!rt.config.features.mcp) return fail(c, 404, 'not_found', 'Agent access is switched off.');
-    if (!(await byToken(c, bearer(c)))) throw new AppError('unauthorized', 'This Partwall needs its access token. Set it as a bearer token in your agent.');
+    if (!(await byToken(c, bearer(c)))) throw new AppError('unauthorized', 'This putback needs its access token. Set it as a bearer token in your agent.');
     mcp ??= rt.load('mcp').then((m) => m.mcpHandler({ service: rt.service, features: () => rt.config.features, lookup: () => rt.lookup, addFromCatalog: (p, extra, who) => rt.addFromCatalog(p, extra, who, { withModel: true }), publicUrl: () => rt.publicUrl(), appName: () => rt.config.name }));
-    return (await mcp)(c.req.raw, c.req.header('x-partwall-actor'));
+    return (await mcp)(c.req.raw, c.req.header('x-putback-actor'));
   });
 
   const api = new Hono<AppEnv>();
@@ -109,7 +109,7 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
   api.post('/logout', (c) => { deleteCookie(c, COOKIE, { path: '/' }); return c.json({ ok: true }); });
   api.use('*', async (c, next) => {
     if (!(await authed(c))) throw new AppError('unauthorized', NEED);
-    const actor = c.req.header('x-partwall-actor')?.replace(/\p{C}/gu, '').trim().slice(0, 60);
+    const actor = c.req.header('x-putback-actor')?.replace(/\p{C}/gu, '').trim().slice(0, 60);
     c.set('who', { actor: actor || 'You' });
     c.header('Cache-Control', 'no-store');
     await next();

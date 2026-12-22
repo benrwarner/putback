@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 
-const HELP = `Partwall keeps track of your parts.
+const HELP = `putback keeps track of your parts.
 
-  partwall [serve]                 Start the server (this is the default)
-  partwall mcp --url <address>     Connect a desktop agent to a running Partwall over stdio
-                 --token <token>   Needed when Partwall is protected (or set PARTWALL_TOKEN)
-  partwall export <file>           Save a backup (.json) or a table (.csv)
-  partwall restore <file> --yes    Replace the whole inventory with a backup
-  partwall migrate --to <url>      Copy everything to another database and switch to it
+  putback [serve]                 Start the server (this is the default)
+  putback mcp --url <address>     Connect a desktop agent to a running putback over stdio
+                 --token <token>   Needed when putback is protected (or set PUTBACK_TOKEN)
+  putback export <file>           Save a backup (.json) or a table (.csv)
+  putback restore <file> --yes    Replace the whole inventory with a backup
+  putback migrate --to <url>      Copy everything to another database and switch to it
                  --overwrite       Replace what is already in that database
-  partwall hash-token [token]      Turn a token into a hash you can use as PARTWALL_TOKEN
-  partwall healthcheck             Exit 0 when the server answers and its storage works
+  putback hash-token [token]      Turn a token into a hash you can use as PUTBACK_TOKEN
+  putback healthcheck             Exit 0 when the server answers and its storage works
 
-Settings come from the environment; see PARTWALL_DATA_DIR, PARTWALL_PORT and PARTWALL_DATABASE_URL.
+Settings come from the environment; see PUTBACK_DATA_DIR, PUTBACK_PORT and PUTBACK_DATABASE_URL.
 `;
 const say = (s: string) => process.stdout.write(`${s}\n`);
 class Stop extends Error {}
@@ -37,7 +37,7 @@ async function health(): Promise<{ up: boolean; ok: boolean }> {
 }
 /** A running server would keep writing to the old place, or overwrite ours. */
 async function mustBeStopped(instead: string) {
-  if ((await health()).up) throw new Stop(`Partwall is running. Stop it first, or ${instead}.`);
+  if ((await health()).up) throw new Stop(`putback is running. Stop it first, or ${instead}.`);
 }
 
 async function main() {
@@ -52,13 +52,13 @@ async function main() {
     case 'serve': return (await import('./server/index.js')).serveUntilStopped();
 
     case 'mcp': {
-      const url = o.url ?? process.env.PARTWALL_URL ?? 'http://localhost:8480', token = o.token ?? process.env.PARTWALL_TOKEN;
+      const url = o.url ?? process.env.PUTBACK_URL ?? 'http://localhost:8480', token = o.token ?? process.env.PUTBACK_TOKEN;
       return (await import('./mcp/index.js')).runStdioBridge({ url, ...(token && { token }) });
     }
 
     case 'healthcheck': {
       const h = await health();
-      if (!h.ok) throw new Stop(h.up ? 'Partwall is running but cannot reach its storage.' : 'Partwall is not answering.');
+      if (!h.ok) throw new Stop(h.up ? 'putback is running but cannot reach its storage.' : 'putback is not answering.');
       return;
     }
 
@@ -72,7 +72,7 @@ async function main() {
     }
 
     case 'export': {
-      if (!arg) throw new Stop('Say where to save it: partwall export backup.json');
+      if (!arg) throw new Stop('Say where to save it: putback export backup.json');
       const { writeFile } = await import('node:fs/promises');
       return withRuntime(async (rt) => {
         const s = await rt.service.exportAll();
@@ -83,7 +83,7 @@ async function main() {
     }
 
     case 'restore': {
-      if (!arg) throw new Stop('Say which backup to use: partwall restore backup.json --yes');
+      if (!arg) throw new Stop('Say which backup to use: putback restore backup.json --yes');
       const { readFile } = await import('node:fs/promises');
       const { checkSnapshot, parse, snapshot } = await import('./server/schemas.js');
       let raw: unknown;
@@ -100,13 +100,13 @@ async function main() {
 
     case 'migrate': {
       const to = o.to;
-      if (!to) throw new Stop('Say where to move to: partwall migrate --to postgres://user:password@host/partwall');
+      if (!to) throw new Stop('Say where to move to: putback migrate --to postgres://user:password@host/putback');
       await mustBeStopped('switch storage in its settings');
       return withRuntime(async (rt) => {
         const { adapterForUrl, optionsForUrl } = await import('./server/config.js');
         const id = adapterForUrl(to), def = await rt.def('store', id);
         const r = await rt.switchStorage({ adapter: id, options: optionsForUrl(def, to), copy: true, overwrite: o.overwrite ?? false });
-        say(`Copied ${r?.parts ?? 0} parts and ${r?.projects ?? 0} projects to ${def.label}, and checked them. Partwall uses it from the next start. The old storage was left as it was.`);
+        say(`Copied ${r?.parts ?? 0} parts and ${r?.projects ?? 0} projects to ${def.label}, and checked them. putback uses it from the next start. The old storage was left as it was.`);
       });
     }
 

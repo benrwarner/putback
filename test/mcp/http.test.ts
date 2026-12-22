@@ -19,13 +19,13 @@ let s: Awaited<ReturnType<typeof seed>>;
 let stop: () => Promise<void>;
 const open: Client[] = [];
 
-/** What the server layer does around the handler: check the token, pass on X-Partwall-Actor. */
+/** What the server layer does around the handler: check the token, pass on X-putback-Actor. */
 async function start() {
   const handle = mcpHandler(env.deps);
   const server = serve({ port: PORT, hostname: '127.0.0.1', fetch: async (req: Request) => {
     if (!new URL(req.url).pathname.startsWith('/mcp')) return new Response('nope', { status: 404 });
     if (req.headers.get('authorization') !== `Bearer ${TOKEN}`) return Response.json({ error: { code: 'unauthorized' } }, { status: 401 });
-    return handle(req, req.headers.get('x-partwall-actor') ?? undefined);
+    return handle(req, req.headers.get('x-putback-actor') ?? undefined);
   } });
   await new Promise<void>((ok) => { if ((server.address() as AddressInfo | null)?.port) ok(); else server.once('listening', () => ok()); });
   stop = async () => {
@@ -55,7 +55,7 @@ afterEach(async () => { await Promise.allSettled(open.splice(0).map((c) => c.clo
 it('works over HTTP and names the client on the wall', async () => {
   const r = await call(await http(), 'use_part', { part: 'ESP32s', quantity: 2, project: 'weather station' });
   expect(r.data.movement).toMatchObject({ actor: 'Claude Code', quantity: 2 });
-  expect((await call(await http('my-thing', { 'X-Partwall-Actor': 'Bench tablet' }), 'use_part', { part: 'SG90' })).data.movement.actor).toBe('Bench tablet');
+  expect((await call(await http('my-thing', { 'X-putback-Actor': 'Bench tablet' }), 'use_part', { part: 'SG90' })).data.movement.actor).toBe('Bench tablet');
 });
 
 it('keeps working, with the right name, after the server restarts', async () => {
@@ -106,7 +106,7 @@ it('bridges stdio to HTTP, also across a restart', async () => {
   expect((await c.listTools()).tools).toHaveLength(18);
   expect((await call(c, 'use_part', { part: 'SG90' })).data.movement.actor).toBe('Claude');
   await stop();
-  await expect(call(c, 'find_parts')).rejects.toThrow(/Could not reach Partwall .*ECONNREFUSED/);
+  await expect(call(c, 'find_parts')).rejects.toThrow(/Could not reach putback .*ECONNREFUSED/);
   await start();
   expect((await call(c, 'return_part', { part: 'SG90' })).isError).toBe(false);
   expect(stderr()).toContain('connected to');
@@ -118,8 +118,8 @@ it('bridge explains a wrong token, a wrong address and a server that is away', a
   const path = await bridge(`http://127.0.0.1:${PORT}/elsewhere`);
   await expect(path.c.connect(path.t)).rejects.toThrow('no MCP endpoint');
   const away = await bridge('http://127.0.0.1:1/mcp');
-  await expect(away.c.connect(away.t)).rejects.toThrow('Could not reach Partwall');
-  expect(away.stderr()).toContain('Could not reach Partwall');
+  await expect(away.c.connect(away.t)).rejects.toThrow('Could not reach putback');
+  expect(away.stderr()).toContain('Could not reach putback');
 }, 30_000);
 
 it('bridge finishes the last request when stdin closes, prints only protocol to stdout, and exits', async () => {

@@ -4,11 +4,11 @@ import { str } from './util.js';
 
 /** Settings shared by the databases that run as a server */
 export const serverFields = (name: string, scheme: string, port: number, urlHelp: string): OptionField[] => [
-  { key: 'url', label: 'Connection address', type: 'secret', placeholder: `${scheme}://user:password@host:${port}/partwall`, help: `${urlHelp} Or leave it empty and fill in the fields below.` },
+  { key: 'url', label: 'Connection address', type: 'secret', placeholder: `${scheme}://user:password@host:${port}/putback`, help: `${urlHelp} Or leave it empty and fill in the fields below.` },
   { key: 'host', label: 'Server', type: 'text', placeholder: '192.168.1.5', help: `Name or IP address of the machine running ${name}.` },
   { key: 'port', label: 'Port', type: 'number', default: port },
-  { key: 'database', label: 'Database name', type: 'text', default: 'partwall', help: 'It must already exist. Partwall creates its own tables in it, all starting with pw_.' },
-  { key: 'user', label: 'User name', type: 'text', default: 'partwall' },
+  { key: 'database', label: 'Database name', type: 'text', default: 'putback', help: 'It must already exist. putback creates its own tables in it, all starting with pb_.' },
+  { key: 'user', label: 'User name', type: 'text', default: 'putback' },
   { key: 'password', label: 'Password', type: 'secret' },
   { key: 'ssl', label: 'Encryption (SSL)', type: 'select', default: 'auto', choices: [
     { value: 'auto', label: 'Follow the connection address' },
@@ -36,8 +36,8 @@ export function parseServer(o: Options, d: { port: number; schemes: RegExp; name
   // An address names its own user and database; the separate fields only fill what it leaves out
   return {
     host, port, params,
-    database: dec(u?.pathname.slice(1)) || str(o, 'database', 'partwall'),
-    user: dec(u?.username) || str(o, 'user', 'partwall'),
+    database: dec(u?.pathname.slice(1)) || str(o, 'database', 'putback'),
+    user: dec(u?.username) || str(o, 'user', 'putback'),
     password: dec(u?.password) || String(o.password ?? ''),
     ssl: sslMode(str(o, 'ssl', 'auto'), params, host),
     at: host.startsWith('/') ? host : `${host.includes(':') ? `[${host}]` : host}:${port}`,

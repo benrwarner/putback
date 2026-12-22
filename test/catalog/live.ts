@@ -12,7 +12,7 @@ import type { Category } from '../../src/core/types.js';
 import { findModel, MODEL_PROVIDERS } from '../../src/models/index.js';
 
 const args = process.argv.slice(2), ids = args.filter((a) => !a.startsWith('--')), flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1];
-const dataDir = await mkdtemp(join(tmpdir(), 'partwall-live-')), ctx = { dataDir, log: console };
+const dataDir = await mkdtemp(join(tmpdir(), 'putback-live-')), ctx = { dataDir, log: console };
 const env = process.env, options: Record<string, Record<string, string>> = { lcsc: {} };
 if (env['MOUSER_API_KEY']) options['mouser'] = { apiKey: env['MOUSER_API_KEY'] };
 if (env['DIGIKEY_CLIENT_ID'] && env['DIGIKEY_CLIENT_SECRET']) options['digikey'] = { clientId: env['DIGIKEY_CLIENT_ID'], clientSecret: env['DIGIKEY_CLIENT_SECRET'] };

@@ -64,12 +64,12 @@ export async function startMock(o: MockOptions) {
   const blobs = new Map<string, { data: Uint8Array; type: string }>();
   let token = o.token ?? '', session = false, blobN = 0;
   const config = {
-    setupDone: o.setupDone ?? true, name: 'Partwall', features: { ...PRESETS.balanced.features, models3d: true, ...o.features }, storage: { adapter: 'sqlite', options: {} }, files: { adapter: 'disk', options: {} },
+    setupDone: o.setupDone ?? true, name: 'putback', features: { ...PRESETS.balanced.features, models3d: true, ...o.features }, storage: { adapter: 'sqlite', options: {} }, files: { adapter: 'disk', options: {} },
     catalogs: { lcsc: { enabled: true, options: {} } } as Record<string, unknown>, connections: [{ id: 'c1', adapter: 'mqtt', label: 'Home Assistant', enabled: true, options: { url: 'mqtt://ha.lan', password: '__set__' } }] as { id: string; enabled: boolean }[],
   };
   const app = new Hono();
   app.onError((e, c) => (e instanceof AppError ? c.json({ error: { code: e.code, message: e.message, details: e.details } }, STATUS[e.code]) : (console.error(e), c.json({ error: { code: 'unavailable', message: 'The mock server failed.' } }, 500))));
-  const A = '/api/v1', who = (c: Context) => ({ actor: c.req.header('X-Partwall-Actor') ?? 'You' });
+  const A = '/api/v1', who = (c: Context) => ({ actor: c.req.header('X-putback-Actor') ?? 'You' });
   const id = (c: Context) => c.req.param('id')!;
   app.use(`${A}/*`, async (c, next) => { if (token && !session && !/\/(app|login)$/.test(c.req.path)) throw new AppError('unauthorized', 'Sign in with the access token first.'); await next(); });
   app.get(`${A}/app`, (c) => c.json({ name: config.name, version: '0.1.0', setupDone: config.setupDone, authRequired: !!token, authed: !token || session, features: config.features, publicUrl: '' }));
@@ -136,5 +136,5 @@ export async function startMock(o: MockOptions) {
 
 if (process.argv[1]?.endsWith('mock.ts')) {
   const m = await startMock({ port: Number(process.env.PORT ?? 8506), parts: Number(process.env.PARTS ?? 45), long: !!process.env.LONG, setupDone: !process.env.FIRST, ...(process.env.WEB && { webDir: process.env.WEB }) });
-  console.log(`Mock Partwall on ${m.url}`);
+  console.log(`Mock putback on ${m.url}`);
 }

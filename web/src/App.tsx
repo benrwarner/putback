@@ -23,7 +23,7 @@ export function App() {
   useEffect(() => { if (app) document.title = app.name; }, [app]);
   useEffect(() => { if (app) document.documentElement.dataset.motion = app.features.motion ? 'on' : 'off'; }, [app]);
 
-  if (!app) return online ? null : <Empty title="Can’t reach Partwall" actions={<button type="button" className="btn btn-main" onClick={load}>Try again</button>}>Check that the server is running and that this device is on the same network. This page keeps trying.</Empty>;
+  if (!app) return online ? null : <Empty title="Can’t reach putback" actions={<button type="button" className="btn btn-main" onClick={load}>Try again</button>}>Check that the server is running and that this device is on the same network. This page keeps trying.</Empty>;
   if (app.authRequired && !app.authed) return <Login name={app.name} onDone={load} />;
   return <DataProvider app={app} reloadApp={load} online={online}>{(loaded) => <Shell loaded={loaded} />}</DataProvider>;
 }
@@ -37,7 +37,7 @@ function Login({ name, onDone }: { name: string; onDone(): Promise<void> }) {
     <main className="login">
       <form onSubmit={(e) => { e.preventDefault(); void enter(); }}>
         <h1>{name}</h1>
-        <Text label="Access token" type="password" autoComplete="current-password" value={token} onChange={setToken} autoFocus className="big-input" help="It was chosen when Partwall was set up, or is in PARTWALL_TOKEN on the server." />
+        <Text label="Access token" type="password" autoComplete="current-password" value={token} onChange={setToken} autoFocus className="big-input" help="It was chosen when putback was set up, or is in PUTBACK_TOKEN on the server." />
         {error && <p className="error" role="alert">{error}</p>}
         <Busy on={busy} type="submit" className="btn btn-main btn-big" disabled={!token}>Sign in</Busy>
       </form>
@@ -78,7 +78,7 @@ function Shell({ loaded }: { loaded: boolean }) {
           <Link to="/setup" className="icon-btn" aria-label="Setup" aria-current={on('/setup') ? 'page' : undefined}><IconSettings aria-hidden /></Link>
         </>}
       </header>
-      {!online && <p className="offline" role="alert">Partwall is not answering. This is the last stock it knew. Trying again on its own.</p>}
+      {!online && <p className="offline" role="alert">putback is not answering. This is the last stock it knew. Trying again on its own.</p>}
       <main>
         {!loaded ? null
           : path === '/' ? <Wall />

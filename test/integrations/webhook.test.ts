@@ -12,7 +12,7 @@ async function setup(options: Options = {}, app = new FakeApp()) {
   if (!app.port) await app.up();
   cleanup.push(() => app.down());
   const c = context();
-  const conn = await webhook.create({ url: `${app.url}/webhook/partwall`, firstRetryMs: 20, ...options }, c.ctx);
+  const conn = await webhook.create({ url: `${app.url}/webhook/putback`, firstRetryMs: 20, ...options }, c.ctx);
   await conn.start();
   const off = c.service.on((e) => void conn.handle(e));
   cleanup.push(async () => { off(); await conn.stop(); });
@@ -29,13 +29,13 @@ describe('webhook', () => {
     expect(types(app)).toEqual(['part.created', 'movement', 'movement', 'stock.low']);
     const h = app.hits[2]!;
     expect(h.method).toBe('POST');
-    expect(h.url.pathname).toBe('/webhook/partwall');
-    expect(h.json).toMatchObject({ type: 'movement', app: { name: 'Partwall', url: 'http://192.168.1.20:8480' }, data: { movement: { kind: 'used', actor: 'Claude', quantity: 1 }, part: { name: 'Résistance 10 kΩ', available: 2 } } });
-    const ts = h.headers['x-partwall-timestamp'] as string;
+    expect(h.url.pathname).toBe('/webhook/putback');
+    expect(h.json).toMatchObject({ type: 'movement', app: { name: 'putback', url: 'http://192.168.1.20:8480' }, data: { movement: { kind: 'used', actor: 'Claude', quantity: 1 }, part: { name: 'Résistance 10 kΩ', available: 2 } } });
+    const ts = h.headers['x-putback-timestamp'] as string;
     expect(Math.abs(Date.now() / 1000 - Number(ts))).toBeLessThan(5);
-    expect(h.headers['x-partwall-signature']).toBe(`sha256=${createHmac('sha256', 's3cret').update(`${ts}.${h.body}`).digest('hex')}`);
-    expect(h.headers['x-partwall-event']).toBe('movement');
-    expect(h.headers['x-partwall-delivery']).toBe(h.json.id);
+    expect(h.headers['x-putback-signature']).toBe(`sha256=${createHmac('sha256', 's3cret').update(`${ts}.${h.body}`).digest('hex')}`);
+    expect(h.headers['x-putback-event']).toBe('movement');
+    expect(h.headers['x-putback-delivery']).toBe(h.json.id);
     expect(new Set(app.hits.map((x) => x.json.id)).size).toBe(4);
     // The n8n recipe in docs/CONNECTIONS.md signs JSON.stringify($json.body), so parsing and writing again must change nothing.
     expect(app.hits.every((x) => JSON.stringify(x.json) === x.body)).toBe(true);
@@ -49,7 +49,7 @@ describe('webhook', () => {
     await until(() => app.hits.length === 2);
     await sleep(50);
     expect(types(app)).toEqual(['stock.out', 'project.created']);
-    expect(app.hits[0]!.headers).not.toHaveProperty('x-partwall-signature');
+    expect(app.hits[0]!.headers).not.toHaveProperty('x-putback-signature');
   });
 
   it('keeps events through an outage and delivers them in order', async () => {

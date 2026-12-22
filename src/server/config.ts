@@ -41,7 +41,7 @@ export function readEnv(env: Env, log: Logger): EnvConfig {
   };
   const locked = new Map<string, string>();
   const lock = (path: string, name: string) => locked.set(path, name);
-  /** PARTWALL_STORAGE_ACCESS_KEY_ID -> { accessKeyId } ; a _FILE suffix reads the value from that file */
+  /** PUTBACK_STORAGE_ACCESS_KEY_ID -> { accessKeyId } ; a _FILE suffix reads the value from that file */
   const group = (prefix: string, path: string) => {
     const options: Options = {};
     for (const [name, v] of Object.entries(env)) {
@@ -54,23 +54,23 @@ export function readEnv(env: Env, log: Logger): EnvConfig {
     return options;
   };
 
-  // Kubernetes sets PARTWALL_PORT=tcp://... by itself when a Service is called partwall
-  const port = Number(get('PARTWALL_PORT')?.replace(/^tcp:.*/, '') || 8480);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new AppError('invalid', 'PARTWALL_PORT must be a number between 1 and 65535.');
-  const publicUrl = (get('PARTWALL_PUBLIC_URL') ?? '').replace(/\/+$/, '');
-  if (publicUrl) { lock('publicUrl', 'PARTWALL_PUBLIC_URL'); if (!/^https?:\/\/./.test(publicUrl)) throw new AppError('invalid', 'PARTWALL_PUBLIC_URL must start with http:// or https://.'); }
-  const token = get('PARTWALL_TOKEN'); if (token) lock('token', 'PARTWALL_TOKEN');
-  const name = get('PARTWALL_NAME')?.slice(0, 60); if (name) lock('name', 'PARTWALL_NAME');
+  // Kubernetes sets PUTBACK_PORT=tcp://... by itself when a Service is called putback
+  const port = Number(get('PUTBACK_PORT')?.replace(/^tcp:.*/, '') || 8480);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new AppError('invalid', 'PUTBACK_PORT must be a number between 1 and 65535.');
+  const publicUrl = (get('PUTBACK_PUBLIC_URL') ?? '').replace(/\/+$/, '');
+  if (publicUrl) { lock('publicUrl', 'PUTBACK_PUBLIC_URL'); if (!/^https?:\/\/./.test(publicUrl)) throw new AppError('invalid', 'PUTBACK_PUBLIC_URL must start with http:// or https://.'); }
+  const token = get('PUTBACK_TOKEN'); if (token) lock('token', 'PUTBACK_TOKEN');
+  const name = get('PUTBACK_NAME')?.slice(0, 60); if (name) lock('name', 'PUTBACK_NAME');
 
-  const wanted = get('PARTWALL_PRESET') ?? 'balanced';
-  if (!Object.hasOwn(PRESETS, wanted)) log.warn(`PARTWALL_PRESET "${wanted}" is not light, balanced or full. Using balanced.`);
+  const wanted = get('PUTBACK_PRESET') ?? 'balanced';
+  if (!Object.hasOwn(PRESETS, wanted)) log.warn(`PUTBACK_PRESET "${wanted}" is not light, balanced or full. Using balanced.`);
   const preset = (Object.hasOwn(PRESETS, wanted) ? wanted : 'balanced') as PresetId;
 
   const features: Partial<Features> = {};
-  for (const raw of (get('PARTWALL_FEATURES') ?? '').split(/[\s,]+/).filter(Boolean)) {
+  for (const raw of (get('PUTBACK_FEATURES') ?? '').split(/[\s,]+/).filter(Boolean)) {
     const id = raw.replace(/^[+-]/, '') as FeatureId;
-    if (!FEATURE_IDS.includes(id)) { log.warn(`PARTWALL_FEATURES: "${id}" is not a feature. Known: ${FEATURE_IDS.join(', ')}.`); continue; }
-    features[id] = !raw.startsWith('-'); lock(`features.${id}`, 'PARTWALL_FEATURES');
+    if (!FEATURE_IDS.includes(id)) { log.warn(`PUTBACK_FEATURES: "${id}" is not a feature. Known: ${FEATURE_IDS.join(', ')}.`); continue; }
+    features[id] = !raw.startsWith('-'); lock(`features.${id}`, 'PUTBACK_FEATURES');
   }
 
   const place = (v: string, path: string) => {
@@ -78,24 +78,24 @@ export function readEnv(env: Env, log: Logger): EnvConfig {
     if (adapter) lock(`${path}.adapter`, v);
     return adapter || Object.keys(options).length ? { ...(adapter && { adapter }), options } : undefined;
   };
-  let storage = place('PARTWALL_STORAGE', 'storage');
-  const databaseUrl = get('PARTWALL_DATABASE_URL');
+  let storage = place('PUTBACK_STORAGE', 'storage');
+  const databaseUrl = get('PUTBACK_DATABASE_URL');
   if (databaseUrl && !storage?.adapter) {
     storage = { adapter: adapterForUrl(databaseUrl), options: storage?.options ?? {} };
-    lock('storage.adapter', 'PARTWALL_DATABASE_URL'); lock('storage.options.url', 'PARTWALL_DATABASE_URL');
+    lock('storage.adapter', 'PUTBACK_DATABASE_URL'); lock('storage.options.url', 'PUTBACK_DATABASE_URL');
   }
 
   const catalogs: EnvConfig['catalogs'] = {};
   for (const n of Object.keys(env)) {
-    const id = /^PARTWALL_CATALOG_([A-Z0-9]+)_./.exec(n)?.[1];
+    const id = /^PUTBACK_CATALOG_([A-Z0-9]+)_./.exec(n)?.[1];
     if (!id || catalogs[id.toLowerCase()]) continue;
-    const { enabled, ...options } = group(`PARTWALL_CATALOG_${id}_`, `catalogs.${id.toLowerCase()}`);
+    const { enabled, ...options } = group(`PUTBACK_CATALOG_${id}_`, `catalogs.${id.toLowerCase()}`);
     const path = `catalogs.${id.toLowerCase()}`;
-    if (enabled !== undefined) { locked.delete(`${path}.options.enabled`); lock(`${path}.enabled`, `PARTWALL_CATALOG_${id}_ENABLED`); }
+    if (enabled !== undefined) { locked.delete(`${path}.options.enabled`); lock(`${path}.enabled`, `PUTBACK_CATALOG_${id}_ENABLED`); }
     catalogs[id.toLowerCase()] = { ...(enabled !== undefined && { enabled: truthy(String(enabled)) }), options };
   }
-  const files = place('PARTWALL_FILES', 'files');
-  return { dataDir: resolve(get('PARTWALL_DATA_DIR') ?? './data'), port, host: get('PARTWALL_HOST') ?? '0.0.0.0', publicUrl, ...(token && { token }), ...(name && { name }), preset, features, ...(storage && { storage }), ...(files && { files }), ...(databaseUrl && { databaseUrl }), catalogs, locked };
+  const files = place('PUTBACK_FILES', 'files');
+  return { dataDir: resolve(get('PUTBACK_DATA_DIR') ?? './data'), port, host: get('PUTBACK_HOST') ?? '0.0.0.0', publicUrl, ...(token && { token }), ...(name && { name }), preset, features, ...(storage && { storage }), ...(files && { files }), ...(databaseUrl && { databaseUrl }), catalogs, locked };
 }
 
 export function adapterForUrl(url: string): string {
@@ -119,7 +119,7 @@ export function optionsForUrl(def: AdapterDef<unknown>, url: string): Options {
 /* ---------- the file ---------- */
 const file = (dir: string) => join(dir, 'config.json');
 export const freshConfig = (preset: PresetId): StoredConfig => ({
-  setupDone: false, name: 'Partwall', features: { ...PRESETS[preset].features },
+  setupDone: false, name: 'putback', features: { ...PRESETS[preset].features },
   storage: { adapter: 'sqlite', options: {} }, files: { adapter: 'disk', options: {} },
   catalogs: { lcsc: { enabled: true, options: {} } }, connections: [],
 });
@@ -129,7 +129,7 @@ export function loadStored(dir: string, preset: PresetId): StoredConfig {
   let raw: Partial<StoredConfig>;
   try { raw = JSON.parse(readFileSync(file(dir), 'utf8')) as Partial<StoredConfig>; if (!raw || typeof raw !== 'object') throw new Error(); } catch {
     // Starting with defaults here would look like every part had vanished.
-    throw new AppError('invalid', `${file(dir)} is not readable JSON. Fix it, or move it away to set Partwall up again. Your parts are stored separately and are not affected.`);
+    throw new AppError('invalid', `${file(dir)} is not readable JSON. Fix it, or move it away to set putback up again. Your parts are stored separately and are not affected.`);
   }
   return { ...base, ...raw, features: { ...base.features, ...raw.features } };
 }

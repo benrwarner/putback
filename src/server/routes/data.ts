@@ -10,7 +10,7 @@ import { loadSample } from '../sample.js';
 import { BIG, checkSnapshot, importPreview, importRows, readJson, snapshot, tidy } from '../schemas.js';
 import { withTimeout } from '../util.js';
 
-const download = (ext: string) => ({ 'Content-Disposition': `attachment; filename="partwall-${new Date().toISOString().slice(0, 10)}.${ext}"` });
+const download = (ext: string) => ({ 'Content-Disposition': `attachment; filename="putback-${new Date().toISOString().slice(0, 10)}.${ext}"` });
 
 export function dataRoutes(api: Hono<AppEnv>, rt: Runtime) {
   api.get('/export.json', async (c) => c.json(await rt.service.exportAll(), 200, download('json')));

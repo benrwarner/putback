@@ -118,7 +118,7 @@ export function sampleSnapshot(now = new Date()): Snapshot {
     part.updatedAt = when;
     log(when, kind, part, kind === 'counted' ? part.quantity : n, project, actor, note);
   }
-  return { format: 'partwall', version: 1, exportedAt: now.toISOString(), parts: [...parts.values()], projects: [...projects.values()], allocations: [...out.values()], movements };
+  return { format: 'putback', version: 1, exportedAt: now.toISOString(), parts: [...parts.values()], projects: [...projects.values()], allocations: [...out.values()], movements };
 }
 
 export async function loadSample(rt: Runtime) {

@@ -24,7 +24,7 @@ export function catalogTools(t: Tools) {
   // Can be switched off between the tool list and the call
   const catalog = (): LookupLike => {
     const l = deps.features().lookup ? deps.lookup?.() : null;
-    if (!l) throw new AppError('feature_off', 'Part lookup is switched off in Partwall\'s settings. Add the part by hand with add_part.');
+    if (!l) throw new AppError('feature_off', 'Part lookup is switched off in putback\'s settings. Add the part by hand with add_part.');
     return l;
   };
 

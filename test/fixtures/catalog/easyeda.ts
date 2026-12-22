@@ -1,7 +1,7 @@
 /**
  * EasyEDA component answers for C2040 (RP2040) and C88224 (TB6612FNG).
  * Source: github.com/tscircuit/easyeda-converter, tests/assets/C2040.raweasy.json and C88224.raweasy.json
- * (MIT License, Copyright (c) 2024 tscircuit), read on 2026-12-21. Shortened: only the fields Partwall reads, two of
+ * (MIT License, Copyright (c) 2024 tscircuit), read on 2026-12-21. Shortened: only the fields putback reads, two of
  * the drawing shapes, and the 3D outline without its lines. Those files hold the part itself; the {success, code, result}
  * wrapper is how the easyeda2kicad.py client reads the service.
  */

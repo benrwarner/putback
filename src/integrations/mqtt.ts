@@ -11,7 +11,7 @@ const options: OptionField[] = [
   { key: 'password', label: 'Password', type: 'secret' },
   { key: 'discovery', label: 'Show up in Home Assistant by itself', type: 'boolean', default: true },
   { key: 'events', label: 'Also publish every change', type: 'boolean', default: false, help: 'Sends each change as JSON to <topic>/events, for Node-RED and the like.' },
-  { key: 'topic', label: 'Topic', type: 'text', default: 'partwall', help: 'Change it if two Partwalls share one broker.' },
+  { key: 'topic', label: 'Topic', type: 'text', default: 'putback', help: 'Change it if two copies of putback share one broker.' },
   { key: 'discoveryPrefix', label: 'Home Assistant discovery prefix', type: 'text', default: 'homeassistant', help: 'Leave it unless you changed it in Home Assistant.' },
 ];
 
@@ -51,10 +51,10 @@ export function discoveryPayload(base: string, ctx: { appName: string; publicUrl
   const count = (field: string) => ({ value_template: `{{ value_json.${field} }}`, unit_of_measurement: 'parts', state_class: 'measurement' });
   return {
     device: {
-      identifiers: [id], name: ctx.appName, manufacturer: 'Partwall', model: 'Parts inventory',
+      identifiers: [id], name: ctx.appName, manufacturer: 'putback', model: 'Parts inventory',
       ...(/^https?:\/\//i.test(ctx.publicUrl) && { configuration_url: ctx.publicUrl }),
     },
-    origin: { name: 'Partwall' },
+    origin: { name: 'putback' },
     availability: [{ topic: `${base}/status`, payload_available: 'online', payload_not_available: 'offline' }],
     state_topic: `${base}/summary`,
     components: {

@@ -37,7 +37,7 @@ export class Auth {
   }
 
   /** Signed with the token itself, so sessions survive a restart and end when the token changes. */
-  private sign(exp: string) { return createHmac('sha256', `partwall-session:${this.secret}`).update(exp).digest('base64url'); }
+  private sign(exp: string) { return createHmac('sha256', `putback-session:${this.secret}`).update(exp).digest('base64url'); }
   session() { const exp = String(Math.floor(Date.now() / 1000) + YEAR); return { value: `${exp}.${this.sign(exp)}`, maxAge: YEAR }; }
   validSession(cookie: string | undefined): boolean {
     if (!this.secret) return true;

@@ -19,8 +19,8 @@ describe('a stored secret stays with the address it was entered for', () => {
   it('lets the address change when the secret is typed again', () => expect(unmaskOptions({ url: 'http://new', token: 'new' }, stored)).toEqual({ url: 'http://new', token: 'new' }));
 });
 
-it('ignores the PARTWALL_PORT that Kubernetes injects for a Service', () => {
-  const env = readEnv({ PARTWALL_PORT: 'tcp://10.43.0.7:80', PARTWALL_DATA_DIR: mkdtempSync(join(tmpdir(), 'pw-')) }, log);
+it('ignores the PUTBACK_PORT that Kubernetes injects for a Service', () => {
+  const env = readEnv({ PUTBACK_PORT: 'tcp://10.43.0.7:80', PUTBACK_DATA_DIR: mkdtempSync(join(tmpdir(), 'pw-')) }, log);
   expect(env.port).toBe(8480);
 });
 

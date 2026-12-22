@@ -9,4 +9,4 @@
 | EasyEDA 3D models | EasyEDA terms of service | Fetched when you ask for them, through an unofficial API that may change. EasyEDA's robots.txt refuses automated clients. For your own use; do not redistribute |
 | JLCPCB part list | MIT (CDFER/jlcpcb-parts-database, yaqwsx/jlcparts) | Downloaded when you ask for it |
 
-The icons are original to Partwall.
+The icons are original to putback.

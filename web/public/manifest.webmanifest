@@ -1,1 +1,1 @@
-{ "name": "Partwall", "short_name": "Partwall", "start_url": "/", "display": "standalone", "background_color": "#DCE4E8", "theme_color": "#DCE4E8", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "putback", "short_name": "putback", "start_url": "/", "display": "standalone", "background_color": "#DCE4E8", "theme_color": "#DCE4E8", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -44,7 +44,7 @@ describe('stock', () => {
     const p = await part(), at = `/parts/${p.id}`;
     const w = (await call('POST', '/projects', { name: 'Weather station' })).json;
 
-    const used = await call('POST', `${at}/use`, { quantity: 2, projectId: w.id, note: 'pull-ups' }, { 'X-Partwall-Actor': 'Claude' });
+    const used = await call('POST', `${at}/use`, { quantity: 2, projectId: w.id, note: 'pull-ups' }, { 'X-putback-Actor': 'Claude' });
     expect(used.status).toBe(200);
     expect(used.json.movement).toMatchObject({ kind: 'used', quantity: 2, projectName: 'Weather station', actor: 'Claude', note: 'pull-ups' });
     expect(used.json.part).toMatchObject({ available: 48, inUse: 2, quantity: 50 });
@@ -124,7 +124,7 @@ describe('backup, import and sample', () => {
     const p = await a.part(), w = (await a.call('POST', '/projects', { name: 'P' })).json;
     await a.call('POST', `/parts/${p.id}/use`, { quantity: 4, projectId: w.id });
     const exp = await a.call('GET', '/export.json');
-    expect(exp.headers.get('content-disposition')).toMatch(/attachment; filename="partwall-\d{4}-\d\d-\d\d\.json"/);
+    expect(exp.headers.get('content-disposition')).toMatch(/attachment; filename="putback-\d{4}-\d\d-\d\d\.json"/);
     await b.part({ name: 'Keep me' });
     const damaged = structuredClone(exp.json); damaged.allocations[0].quantity = 5000;
     expect((await b.call('POST', '/restore', damaged)).json.error.message).toContain('more 10k resistor is out than you own');

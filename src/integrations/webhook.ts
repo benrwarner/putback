@@ -8,7 +8,7 @@ import { httpUrl, settle } from './settings.js';
 const EVENTS: AppEvent['type'][] = ['movement', 'part.created', 'part.updated', 'part.deleted', 'project.created', 'project.updated', 'project.deleted', 'stock.low', 'stock.out', 'reset'];
 
 const options: OptionField[] = [
-  { key: 'url', label: 'Webhook address', type: 'url', required: true, placeholder: 'http://n8n.local:5678/webhook/partwall' },
+  { key: 'url', label: 'Webhook address', type: 'url', required: true, placeholder: 'http://n8n.local:5678/webhook/putback' },
   { key: 'secret', label: 'Signing secret', type: 'secret', help: 'Optional. Each request is signed with it, so the other side can check it came from here.' },
   { key: 'events', label: 'Only these events', type: 'text', placeholder: 'movement, stock.low, stock.out', help: `Leave empty for all. Choose from ${EVENTS.join(', ')}. "stock.*" also works.` },
 ];
@@ -47,8 +47,8 @@ export const webhook: ConnectionDef = {
       return ask('The webhook', url, {
         method: 'POST', body: d.body, signal,
         headers: {
-          'content-type': 'application/json', 'user-agent': 'Partwall', 'x-partwall-event': d.type, 'x-partwall-delivery': d.id, 'x-partwall-timestamp': timestamp,
-          ...(secret && { 'x-partwall-signature': sign(secret, timestamp, d.body) }),
+          'content-type': 'application/json', 'user-agent': 'putback', 'x-putback-event': d.type, 'x-putback-delivery': d.id, 'x-putback-timestamp': timestamp,
+          ...(secret && { 'x-putback-signature': sign(secret, timestamp, d.body) }),
         },
       });
     };

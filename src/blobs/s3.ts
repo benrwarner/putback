@@ -67,12 +67,12 @@ export const s3: BlobDef = {
   description: 'MinIO, Garage, Cloudflare R2, Backblaze B2, Amazon S3 and others.',
   options: [
     { key: 'endpoint', label: 'Address', type: 'url', placeholder: 'http://192.168.1.5:9000', help: 'The S3 address, not the web console. Leave empty for Amazon.' },
-    { key: 'bucket', label: 'Bucket', type: 'text', required: true, placeholder: 'partwall', help: 'It must already exist.' },
+    { key: 'bucket', label: 'Bucket', type: 'text', required: true, placeholder: 'putback', help: 'It must already exist.' },
     { key: 'accessKeyId', label: 'Access key', type: 'text' },
     { key: 'secretAccessKey', label: 'Secret key', type: 'secret', help: 'Leave both keys empty only on Amazon, to use the machine\'s own role.' },
     { key: 'region', label: 'Region', type: 'text', default: 'us-east-1', help: 'R2 uses "auto", Garage uses "garage". MinIO accepts the default.' },
     { key: 'pathStyle', label: 'Bucket name in the path', type: 'boolean', default: true, help: 'Leave on for self-hosted servers. Turn off if your provider only accepts bucket.address.' },
-    { key: 'prefix', label: 'Folder in the bucket', type: 'text', placeholder: 'partwall', help: 'Only needed when the bucket is shared with other things.' },
+    { key: 'prefix', label: 'Folder in the bucket', type: 'text', placeholder: 'putback', help: 'Only needed when the bucket is shared with other things.' },
   ],
   create,
 };

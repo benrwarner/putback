@@ -31,7 +31,7 @@ class FileLock {
   }
 
   async acquire() {
-    const taken = () => new AppError('conflict', `Another Partwall is already using ${this.file}. Stop it first, or give this one its own file.`);
+    const taken = () => new AppError('conflict', `Another putback is already using ${this.file}. Stop it first, or give this one its own file.`);
     if (here.has(this.path)) throw taken();
     const token = randomUUID();
     let first: { beat: number; at: number } | undefined;
@@ -56,7 +56,7 @@ class FileLock {
   async check() {
     const owner = await this.read();
     if (!owner) await writeFile(this.path, JSON.stringify({ token: this.token, pid: process.pid, host: hostname() }), { flag: 'wx' });
-    else if (!('token' in owner) || owner.token !== this.token) throw new AppError('conflict', `Another Partwall has taken over ${this.file}. Nothing was saved. Restart this one to use the file again.`);
+    else if (!('token' in owner) || owner.token !== this.token) throw new AppError('conflict', `Another putback has taken over ${this.file}. Nothing was saved. Restart this one to use the file again.`);
   }
   async release() {
     if (!this.token) return;
@@ -95,7 +95,7 @@ export class JsonStore extends MemoryStore {
 
   /** Must not need the lock: the setup screen tests a store before using it */
   override async ping() {
-    const probe = join(dirname(this.path), `.partwall-${randomUUID()}.tmp`);
+    const probe = join(dirname(this.path), `.putback-${randomUUID()}.tmp`);
     try {
       await mkdir(dirname(this.path), { recursive: true });
       await writeFile(probe, '');
@@ -123,7 +123,7 @@ export class JsonStore extends MemoryStore {
 
   protected override async commit(s: MemoryState) {
     // Movements are kept oldest first, so new ones are added at the end and a diff stays short
-    const text = `${JSON.stringify({ format: 'partwall', version: 1, parts: [...s.parts.values()], projects: [...s.projects.values()], allocations: [...s.allocations.values()], movements: s.movements }, null, 2)}\n`;
+    const text = `${JSON.stringify({ format: 'putback', version: 1, parts: [...s.parts.values()], projects: [...s.projects.values()], allocations: [...s.allocations.values()], movements: s.movements }, null, 2)}\n`;
     const tmp = join(dirname(this.path), `.${basename(this.path)}.${process.pid}.tmp`);
     try {
       await this.lock.check();
@@ -141,12 +141,12 @@ export class JsonStore extends MemoryStore {
 }
 
 function parse(text: string, path: string): MemoryState {
-  const bad = (why: string) => new AppError('unavailable', `${path} ${why} Partwall left it untouched.`);
+  const bad = (why: string) => new AppError('unavailable', `${path} ${why} putback left it untouched.`);
   if (/^(<{7}|>{7}) /m.test(text)) throw bad('contains a Git merge conflict. Resolve it, then try again.');
   let d: Record<string, unknown>;
   try { d = JSON.parse(text); } catch (e) { throw bad(`is not readable (${(e as Error).message}). Fix the file or restore an earlier version.`); }
-  if (d?.format !== 'partwall') throw bad('is not a Partwall file. Pick another path.');
-  if (d.version !== 1) throw bad('was written by a newer Partwall. Update this one first.');
+  if (d?.format !== 'putback') throw bad('is not a putback file. Pick another path.');
+  if (d.version !== 1) throw bad('was written by a newer putback. Update this one first.');
   const list = <T>(k: string) => {
     const v = d[k] ?? [];
     if (!Array.isArray(v) || v.some((x) => typeof x?.id !== 'string')) throw bad(`has a damaged "${k}" list. Fix the file or restore an earlier version.`);
@@ -159,6 +159,6 @@ function parse(text: string, path: string): MemoryState {
 export const json: StoreDef = {
   id: 'json', label: 'Plain file', runs: 'local',
   description: 'One readable JSON file, easy to keep in Git or Syncthing. Good up to a few thousand parts.',
-  options: [{ key: 'path', label: 'File', type: 'text', default: 'partwall.json', placeholder: 'partwall.json', help: 'Kept in the data folder unless you give a full path. Have Git or Syncthing ignore *.lock and *.tmp next to it.' }],
-  create: async (o, ctx) => new JsonStore(dataPath(str(o, 'path', 'partwall.json'), ctx.dataDir)),
+  options: [{ key: 'path', label: 'File', type: 'text', default: 'putback.json', placeholder: 'putback.json', help: 'Kept in the data folder unless you give a full path. Have Git or Syncthing ignore *.lock and *.tmp next to it.' }],
+  create: async (o, ctx) => new JsonStore(dataPath(str(o, 'path', 'putback.json'), ctx.dataDir)),
 };

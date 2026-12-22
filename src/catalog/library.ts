@@ -147,7 +147,7 @@ export async function installLibrary(sourceId: string, dataDir: string): Promise
   await mkdir(dir, { recursive: true });
   await inTurn(dataDir, async () => {
     try {
-      const res = await fetch(source.url, { headers: { 'user-agent': 'Partwall' }, signal: AbortSignal.timeout(120_000) });
+      const res = await fetch(source.url, { headers: { 'user-agent': 'putback' }, signal: AbortSignal.timeout(120_000) });
       if (!res.ok || !res.body) throw new AppError('unavailable', `The part library could not be downloaded (error ${res.status}). Try again later.`);
       let size = 0, head = '';
       const check = new Transform({ transform(c: Buffer, _e, done) {
