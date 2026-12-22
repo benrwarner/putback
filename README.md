@@ -125,6 +125,8 @@ Check the online catalogs from your own network: `npx tsx test/catalog/live.ts C
 - **Better storage filters.** Change how filtering by shelf and bucket works.
 - **A cart.** Shop your own inventory for a project: browse, add parts to the cart, then take everything out in one go.
 - **Optional cloud storage and cloud MCP access.** Keep your parts with us instead of on your own disk, or give your agent an address that works from anywhere. The whole setup stays open source and self-hostable.
+- **Integrate Restocking and Scanning**
+- **Optimize Runtime Resource Management**
 
 Ideas and votes are welcome in [issues](https://github.com/benrwarner/putback/issues).
 
