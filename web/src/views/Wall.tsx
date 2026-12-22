@@ -5,7 +5,7 @@ import { Drawer } from '../components/Drawer';
 import { Pic } from '../components/Pic';
 import { api, message } from '../lib/api';
 import { useData } from '../lib/data';
-import { layoutWall, useBox, type Shelf, textScale } from '../lib/fit';
+import { layoutWall, useBox, type Shelf, textScale, drawerScale } from '../lib/fit';
 import { place, shelfName, short } from '../lib/labels';
 import { openAdd, openPart } from '../lib/route';
 import { Metrics } from './Metrics';
@@ -26,10 +26,10 @@ export function Wall() {
     for (const p of parts) m.set(p.shelf, [...(m.get(p.shelf) ?? []), p]);
     return [...m].map(([key, items]): Shelf<PartView> => ({ key, items }));
   }, [parts]);
-  const z = textScale();
+  const z = textScale(), d = drawerScale();
   const layout = useMemo(() => box && box.h > 0 ? layoutWall(shelves, box, small
-    ? { gap: 6, ledge: 24 * z, rowGap: 8, min: { w: 106 * z, h: 92 * z }, pager: 48 }
-    : { gap: 8, ledge: 28 * z, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)) * z, h: Math.max(84 * z, box.h / 7) }, pager: 52 }) : null, [shelves, box, small, z]);
+    ? { gap: 6, ledge: 24 * z, rowGap: 8, min: { w: 106 * z * d, h: 92 * z * d }, pager: 48 }
+    : { gap: 8, ledge: 28 * z, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)) * z * d, h: Math.max(84 * z, box.h / 7) * d }, pager: 52 }) : null, [shelves, box, small, z, d]);
 
   const pages = layout?.pages.length ?? 1;
   const at = Math.min(page, pages - 1);

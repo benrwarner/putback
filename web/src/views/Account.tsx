@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import type { Snapshot } from '../../../src/core/types';
-import { Busy, Choice, Empty, Field, Link, Text } from '../components/Bits';
+import { Busy, Empty, Field, Link, Text } from '../components/Bits';
 import { api, message, type CloudAccount } from '../lib/api';
 import { useData, useLoad } from '../lib/data';
 import { ago, plural } from '../lib/labels';
-import { getTheme, setTheme, type Theme } from '../lib/theme';
-import { CopyLine, TextSizePicker } from './Setup';
+import { Appearance } from './Appearance';
+import { CopyLine } from './Setup';
 import '../styles/home.css';
 
 /** What a signed-in person can change about their cloud account. Takes the place of Setup, which is for a server you run. */
@@ -19,7 +19,7 @@ export function Account({ tab }: { tab: string }) {
     { id: '', label: 'Plan and sign-in', view: (a) => <Plan a={a} /> },
     { id: 'agents', label: 'Agents and devices', view: (a) => <Agents a={a} refresh={refresh} /> },
     { id: 'data', label: 'Your data', view: () => <Data /> },
-    { id: 'screen', label: 'This screen', view: () => <Screen /> },
+    { id: 'appearance', label: 'Appearance', view: () => <Appearance /> },
   ];
   const at = tabs.find((t) => t.id === tab) ?? tabs[0]!;
   return (
@@ -165,13 +165,5 @@ function Data() {
       {snap && <><p>This replaces the {plural(parts.length, 'part')} here now with {plural(snap.parts.length, 'part')} from {new Date(snap.exportedAt).toLocaleString()}. It can’t be undone.</p>
         <div className="row"><Busy on={busy} className="btn btn-danger" onClick={() => run(async () => { await api.restore(snap); setSnap(null); await reload(); toast('Restored the backup'); })}>Replace everything</Busy><button type="button" className="btn btn-quiet" onClick={() => setSnap(null)}>Cancel</button></div></>}
     </section>
-  </>;
-}
-
-function Screen() {
-  const [theme, pick] = useState<Theme>(getTheme);
-  return <>
-    <section className="set"><h2>Theme</h2><Choice<Theme> label="Theme" value={theme} options={[{ value: 'system', label: 'Same as device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} onChange={(t) => { setTheme(t); pick(t); }} /></section>
-    <section className="set"><h2>Text size</h2><p>Larger letters and buttons on this screen only.</p><TextSizePicker /></section>
   </>;
 }

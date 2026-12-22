@@ -7,7 +7,7 @@ The first time you open putback it asks two things.
 ![The first screen, asking for a name and a text size.](/images/first-run.jpg)
 
 1. **Name your wall.** It shows at the top of every page.
-2. **Text size.** Pick **Larger** for a screen you read from across the room. It is remembered for each device, so a wall tablet and your phone can differ.
+2. **Text size.** Pick **Larger** or **Largest** for a screen you read from across the room. It is remembered for each device, so a wall tablet and your phone can differ. Colours and more are under [Appearance](/settings/#appearance).
 
 Press **Open the wall** and you are done. Everything can be changed later under Setup (the gear icon).
 

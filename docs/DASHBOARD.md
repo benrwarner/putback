@@ -12,7 +12,7 @@ self-hosted putback serves, with Home and Account on top.
 | Account: Plan and sign-in | Plan status, billing, sign out here or everywhere, change email, delete account |
 | Account: Agents and devices | Connect Claude, make a token, disconnect anything |
 | Account: Your data | Download, move home, move here, restore |
-| Account: This screen | Theme and text size |
+| Account: Appearance | Theme, colours, button colour, text size, drawer size, corners |
 
 Home never scrolls. Each panel shows as many rows as fit and says how many more there are. On a phone the four panels
 are one panel with a switch.
@@ -31,7 +31,7 @@ are one panel with a switch.
 | lost a laptop | cut it off | Account, Agents and devices, Disconnect; Plan and sign-in, Sign out everywhere |
 | stopped paying, or has not started | still see and keep their data | Read-only, with a banner to the plan; add buttons are gone; download works |
 | is leaving for self-hosting | take everything | Account, Your data: bring it home from their own server, photos included |
-| finds small text hard | read the screen | Account, This screen, Larger |
+| finds small text hard | read the screen | Account, Appearance, Larger |
 | uses a second device | see the same thing, live | Sign in; changes arrive over a WebSocket |
 
 ## How signing in works

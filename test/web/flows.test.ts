@@ -199,13 +199,27 @@ describe('setup', () => {
     expect(m.config.setupDone).toBe(true);
   }));
   it('keeps larger text after a reload', run({ parts: 3 }, async (p, m) => {
-    await p.goto(`${m.url}/setup`);
+    await p.goto(`${m.url}/setup/appearance`);
     const size = () => p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     const before = await size();
     await p.getByRole('button', { name: 'Larger' }).click();
     await p.reload();
     await p.getByRole('button', { name: 'Larger' }).waitFor();
     expect(await size()).toBeGreaterThan(before * 1.15);
+  }));
+  it('keeps the colours, button colour and corners chosen for a screen, and can go back', run({ parts: 3 }, async (p, m) => {
+    await p.goto(`${m.url}/setup/appearance`);
+    const look = () => p.evaluate(() => { const r = document.documentElement, s = getComputedStyle(r); return [r.dataset.colours, r.dataset.corners, s.getPropertyValue('--accent').trim(), s.getPropertyValue('--radius').trim()]; });
+    await p.getByRole('button', { name: 'Warm' }).click();
+    await p.getByRole('button', { name: 'Purple' }).click();
+    await p.getByRole('button', { name: 'Rounded' }).click();
+    await p.reload();
+    await p.getByRole('button', { name: 'Rounded' }).waitFor();
+    expect(await look()).toEqual(['warm', 'round', '#6b4bb5', '14px']);
+    await p.getByLabel('Pick your own').fill('#ffee00');
+    expect(await p.locator('.look-sample .btn-main').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(0, 0, 0)');
+    await p.getByRole('button', { name: 'Back to the usual look' }).click();
+    expect(await look()).toEqual(['putback', 'square', '#f4b811', '4px']);
   }));
   it('shows costs, and the total follows the switches and what they need', run({ parts: 0 }, async (p, m) => {
     await p.goto(`${m.url}/setup/features`);
