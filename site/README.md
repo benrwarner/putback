@@ -15,4 +15,4 @@ It runs as a Cloudflare Worker called `putback`, built from this folder on every
 | Root directory | `site` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
-| Address | https://putback.ben-warner.dev. Set the build variable `SITE_URL` to use another |
+| Address | https://putback.space. Set the build variable `SITE_URL` to use another |
