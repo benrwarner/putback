@@ -48,7 +48,7 @@ A live key does nothing until `ALLOW_LIVE` is `"true"`, and the setup script nee
 ## Before going live
 
 - In the Stripe Dashboard, turn on Smart Retries and the failed payment emails (Billing, Revenue recovery). Choose to cancel the subscription when all retries fail.
-- Tax is not collected. The product has a tax category, so Stripe Tax can warn you when you near a threshold. Set your head office address for that.
+- Check Settings, Managed Payments in the Stripe Dashboard. When it is on, Stripe is the seller of record: it adds and remits tax and charges an extra 3.5%. When it is off, no tax is collected, and Stripe Tax can warn you as you near a threshold.
 - `ENTITLED` in `src/store.ts` lists the statuses the hosted services let in.
 - Accounts can't be deleted or change their email address yet. Add both, and a privacy page.
 - Add rate limiting to `/signin` and `/checkout` in Cloudflare.
