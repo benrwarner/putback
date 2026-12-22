@@ -6,8 +6,6 @@ h2 { font-size: 1.25rem; margin: 2em 0 .4em; }
 a { color: #1D6FA5; }
 .date { color: #4C5A54; margin-top: 0; }
 .lead { font-size: 1.2rem; }
-.draft { border: 2px solid #F2B705; border-radius: 4px; padding: 8px 12px; font-weight: 700; }
-mark { background: #FBE39A; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { border: 1px solid #CBC4B2; padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 footer { display: flex; flex-wrap: wrap; gap: 18px; border-top: 1px solid #CBC4B2; }
