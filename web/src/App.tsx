@@ -1,10 +1,11 @@
-import { IconFolders, IconHome, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
+import { IconArrowsMaximize, IconFolders, IconHome, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
 import { Toasts } from './components/Toasts';
 import { api, message, onApiState, type AppInfo } from './lib/api';
 import { DataProvider, useData } from './lib/data';
 import { go, openAdd, useRoute } from './lib/route';
+import { enterStation, useAwake, useIdle, useStation } from './lib/station';
 import { AddPart } from './views/AddPart';
 import { Find } from './views/Find';
 import { PartPanel } from './views/PartPanel';
@@ -17,6 +18,9 @@ const ShopMap = lazy(async () => ({ default: (await import('./views/ShopMap')).S
 const Home = lazy(async () => ({ default: (await import('./views/Home')).Home }));
 const Account = lazy(async () => ({ default: (await import('./views/Account')).Account }));
 const Receive = lazy(async () => ({ default: (await import('./views/Receive')).Receive }));
+// Station mode is only fetched by screens that use it
+const StationCorner = lazy(async () => ({ default: (await import('./views/Station')).StationCorner }));
+const StationNews = lazy(async () => ({ default: (await import('./views/Station')).StationNews }));
 
 export function App() {
   const [app, setApp] = useState<AppInfo | null>(null);
@@ -75,7 +79,9 @@ function Shell({ loaded }: { loaded: boolean }) {
   const small = useNarrow();
   const first = !app.setupDone;
   const hosted = !!app.hosted, locked = app.writable === false;
-  const NAV = hosted ? CLOUD_NAV : HOME_NAV;
+  const station = useStation() && !first;
+  // A station is a board on the wall, so it opens on the drawers, in the cloud too
+  const NAV = hosted && !station ? CLOUD_NAV : HOME_NAV;
   const gear = hosted ? { to: '/account', label: 'Account', Icon: IconUserCircle } : { to: '/setup', label: 'Setup', Icon: IconSettings };
   const on = (to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
 
@@ -89,20 +95,31 @@ function Shell({ loaded }: { loaded: boolean }) {
     return () => removeEventListener('keydown', key);
   }, [first, path]);
 
+  useAwake(station);
+  const idle = useIdle(20_000, station);
+  // Whoever walked away comes back to the board. A half typed part is left alone.
+  const away = useIdle(120_000, station);
+  useEffect(() => { if (away && !params.has('add') && !params.has('receive')) go('/', { replace: true }); }, [away, params]);
+  useEffect(() => { if (station) document.documentElement.dataset.station = ''; else delete document.documentElement.dataset.station; }, [station]);
+
   if (first) return <main className="app-first">{loaded && <FirstRun />}<Toasts /></main>;
   const link = ({ to, label, Icon }: (typeof HOME_NAV)[number]) => <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined}><Icon aria-hidden />{label}</Link>;
   // Home has its own large Add button, so it is not offered twice there
-  const add = !locked && !(hosted && path === '/') && <button type="button" className="btn btn-main add" aria-label="Add part" onClick={() => openAdd()}><IconPlus aria-hidden />{small ? 'Add' : 'Add part'}</button>;
+  const add = !locked && !(hosted && !station && path === '/') && <button type="button" className="btn btn-main add" aria-label="Add part" onClick={() => openAdd()}><IconPlus aria-hidden />{small ? 'Add' : 'Add part'}</button>;
   const settings = <Link to={gear.to} className="icon-btn" aria-label={gear.label} aria-current={on(gear.to) ? 'page' : undefined}><gear.Icon aria-hidden /></Link>;
   const part = params.get('part'), id = path.match(/^\/projects\/([^/]+)/)?.[1];
+  // In a station the corner holds the clock and the way out, not the account
+  const enter = <button type="button" className="icon-btn" aria-label="Station mode" title="Station mode: fill the screen" onClick={() => { go('/'); enterStation(); }}><IconArrowsMaximize aria-hidden /></button>;
+  const corner = station ? <Suspense fallback={null}><StationCorner /></Suspense> : settings;
   return (
-    <div className="app">
+    <div className={`app ${station ? 'station' : ''} ${station && idle && !part && !params.has('add') && !params.has('receive') ? 'is-idle' : ''}`}>
       <header className="top">
         <Link to="/" className="brand">{app.name}</Link>
-        {small ? settings : <>
+        {small ? <>{!station && <span className="top-end">{enter}{settings}</span>}{station && corner}</> : <>
           <nav aria-label="Main">{NAV.map(link)}</nav>
           {add}
-          {settings}
+          {!station && enter}
+          {corner}
         </>}
       </header>
       {!online && <p className="offline" role="alert">putback is not answering. This is the last stock it knew. Trying again on its own.</p>}
@@ -110,9 +127,9 @@ function Shell({ loaded }: { loaded: boolean }) {
       {locked && <p className="offline lapsed" role="status"><span>There is no active plan, so this is read-only. Everything is here to look at and download.</span><a className="btn" href="/plans">See the plan</a></p>}
       <main>
         {!loaded ? null
-          : hosted && path === '/' ? <Suspense fallback={null}><Home /></Suspense>
+          : hosted && !station && path === '/' ? <Suspense fallback={null}><Home /></Suspense>
           : hosted && (path === '/account' || path.startsWith('/account/') || path.startsWith('/setup')) ? <Suspense fallback={null}><Account tab={path.split('/')[2] ?? ''} /></Suspense>
-          : path === '/' || (hosted && path === '/wall') ? <Wall />
+          : path === '/' || (hosted && path === '/wall') ? <Wall station={station} idle={station && idle && !part} />
           : path === '/find' ? <Find />
           : path === '/map' ? <Suspense fallback={null}><ShopMap /></Suspense>
           : id ? <Project key={id} id={id} />
@@ -122,6 +139,7 @@ function Shell({ loaded }: { loaded: boolean }) {
       </main>
       {small && <nav className="bottom" aria-label="Main" style={{ gridTemplateColumns: `repeat(${NAV.length + (add ? 1 : 0)}, 1fr)` }}>{NAV.map(link)}{add}</nav>}
       <Toasts />
+      {station && loaded && !part && <Suspense fallback={null}><StationNews /></Suspense>}
       {loaded && part && <PartPanel key={part} id={part} />}
       {loaded && !part && !locked && params.has('add') && <AddPart start={params.get('text') ?? ''} />}
       {loaded && !part && !locked && params.has('receive') && <Suspense fallback={null}><Receive /></Suspense>}

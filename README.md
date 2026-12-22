@@ -18,7 +18,7 @@
 
 You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weather station you never finished. putback keeps count of both, and you can update it by telling your agent "I'm grabbing two ESP32s for the weather station".
 
-- **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV.
+- **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV. Station mode fills the screen and turns it into a board with a clock.
 - **A map of your shop.** Photograph a rack and tap each shelf, or start from a plain drawing made from your shelf names. Open a part and its shelf lights up, and your agent says where it is in words.
 - **Made for agents.** 22 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
 - **Holds parts for a plan.** While your agent works out a build with you, it reserves the parts so they are not promised twice. They stay in the drawer until you start building.
