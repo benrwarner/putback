@@ -19,7 +19,7 @@ export function App() {
     <footer>
       <strong aria-hidden="true">putback</strong>
       <p>Version 0.1, new and MIT licensed. Ben Warner set the idea and the requirements, and AI agents (Claude) wrote the code.</p>
-      <nav><a href={REPO}>Source</a><a href={`${REPO}/blob/main/docs/AGENTS.md`}>Connect an agent</a><a href={`${REPO}/blob/main/docs/CONNECTIONS.md`}>Connect other apps</a><a href={`${REPO}/issues`}>Report a problem</a></nav>
+      <nav><a href={REPO}>Source</a><a href={`${REPO}/blob/main/docs/AGENTS.md`}>Connect an agent</a><a href={`${REPO}/blob/main/docs/CONNECTIONS.md`}>Connect other apps</a><a href={`${REPO}/issues`}>Report a problem</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refunds">Cancellation and refunds</a></nav>
     </footer>
   </>;
 }
