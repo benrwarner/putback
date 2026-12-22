@@ -4,12 +4,13 @@ import type { Who } from '../../core/service.js';
 import { AppError } from '../../core/types.js';
 import type { Existing, ShipmentLine } from '../../core/shipments.js';
 import type { AppEnv } from '../app.js';
-import { MAX_ZIP, exportZip, isZip, restoreZip } from '../backup.js';
+import { MAX_ZIP, exportZip, isZip, openZip, restoreZip } from '../backup.js';
 import { resolveOptions } from '../config.js';
 import { readCapped } from '../files.js';
 import { message } from '../log.js';
 import type { Runtime } from '../runtime.js';
 import { loadSample } from '../sample.js';
+import { restoreToCloud } from '../transfer.js';
 import { BIG, checkSnapshot, importPreview, importRows, readJson, snapshot, tidy } from '../schemas.js';
 import { withTimeout } from '../util.js';
 
@@ -26,7 +27,7 @@ export function dataRoutes(api: Hono<AppEnv>, rt: Runtime) {
     if (c.req.header('content-type')?.split(';')[0]!.trim().toLowerCase() === 'application/zip') {
       const data = await readCapped(c.req.raw, MAX_ZIP);
       if (!isZip(data)) throw new AppError('invalid', 'That file is not a putback backup.');
-      return c.json(await restoreZip(rt, data));
+      return c.json(rt.cloud ? await restoreToCloud(rt, await openZip(data)) : await restoreZip(rt, data));
     }
     const s = checkSnapshot(await readJson(c.req.raw, snapshot, BIG));
     await rt.service.restore(s);

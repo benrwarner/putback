@@ -3,7 +3,7 @@ import type { Snapshot } from '../../../src/core/types';
 import { Busy, Choice, Empty, Field, Link, Text, Toggle } from '../components/Bits';
 import { missing, OptionForm } from '../components/OptionForm';
 import { matches, type Existing } from '../../../src/core/shipments';
-import { api, ApiError, message, type Adapter, type ConnectionConfig, type Features, type ImportRow, type LibraryInfo, type Options, type SetupInfo, type SetupPatch } from '../lib/api';
+import { api, ApiError, message, type MoveCounts, type Moved, type Adapter, type ConnectionConfig, type Features, type ImportRow, type LibraryInfo, type Options, type SetupInfo, type SetupPatch } from '../lib/api';
 import { useData } from '../lib/data';
 import { num, plural } from '../lib/labels';
 import { go } from '../lib/route';
@@ -94,26 +94,41 @@ export function Setup({ tab }: { tab: string }) {
   );
 }
 
+const holds = (c: MoveCounts) => `${plural(c.parts, 'part')}, ${plural(c.projects, 'project')} and ${plural(c.files, 'photo or 3D file', 'photos and 3D files')}`;
+
 function Cloud({ info, locked, load }: Ctl) {
   const { reload, reloadApp } = useData();
   const { busy, run } = useTry();
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
+  const [ask, setAsk] = useState<{ here: MoveCounts | null; there: MoveCounts } | null>(null);
+  const [moved, setMoved] = useState<Moved | null>(null);
   const on = info.config.cloud;
-  const after = async (change: () => Promise<unknown>, done: string) => { if (await run(change, done)) await Promise.all([load(), reload(), reloadApp()]); };
+  const refresh = () => Promise.all([load(), reload(), reloadApp()]);
+  const after = async (change: () => Promise<unknown>, done: string) => { setAsk(null); setMoved(null); if (await run(change, done)) await refresh(); };
+  const look = (to?: { url: string; token: string }) => run(async () => setAsk(await api.previewMove(to)));
+  const move = () => after(async () => setMoved((await (on ? api.bringHome() : api.moveToCloud({ url, token }))).moved), on ? 'Your inventory is back on this server' : 'Moved to putback cloud');
+  const confirm = ask && <>
+    <p className="note">{ask.here
+      ? `This copies ${holds(ask.here)} to the cloud, replacing what is there now: ${holds(ask.there)}.`
+      : `This copies ${holds(ask.there)} to this server, replacing what was stored here before you connected.`} A backup of what gets replaced is saved first.</p>
+    <div className="row"><Busy on={busy} className="btn btn-main" onClick={move}>{busy ? 'Copying' : ask.here ? 'Move to cloud' : 'Bring it home'}</Busy><button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setAsk(null)}>Cancel</button></div>
+  </>;
   return (
     <section className="set">
       <h2>putback cloud</h2>
+      {moved && <p className="note" role="status">Copied {holds(moved)}.{moved.missing ? ` ${plural(moved.missing, 'file')} could not be found.` : ''}{moved.backup ? ` What was replaced is saved on the server as ${moved.backup}.` : ''}</p>}
       {on ? <>
         <p>Your inventory is at {on.url}. A copy is kept here for when the internet is down.</p>
-        <p>Disconnecting shows what was stored here before you connected. Download a backup first if you want to bring the cloud inventory home.</p>
-        {!locked('cloud') && <div className="row"><Busy on={busy} className="btn" onClick={() => after(api.disconnectCloud, 'Disconnected')}>Disconnect</Busy></div>}
+        <p>Bring it home to keep using it on this server without the cloud. Disconnect only goes back to what was stored here before you connected.</p>
+        {!locked('cloud') && !ask && <div className="row"><Busy on={busy} className="btn btn-main" onClick={() => look()}>Bring it home</Busy><Busy on={busy} className="btn" onClick={() => after(api.disconnectCloud, 'Disconnected')}>Disconnect</Busy></div>}
       </> : <>
-        <p>Use an inventory kept in putback cloud. What is stored here now stays here, untouched.</p>
-        <Text label="Cloud address" value={url} onChange={setUrl} />
-        <Text label="Access token" type="password" autoComplete="off" value={token} onChange={setToken} help="Made on your putback account page. It starts with pbk_." />
-        <div className="row"><Busy on={busy} className="btn btn-main" disabled={!url || !token || locked('cloud')} onClick={() => after(() => api.connectCloud({ url, token }), 'Connected to putback cloud')}>Connect</Busy></div>
+        <p>Connect to use the inventory already in the cloud, or move the one here up to it.</p>
+        <Text label="Cloud address" value={url} onChange={(v) => { setUrl(v); setAsk(null); }} />
+        <Text label="Access token" type="password" autoComplete="off" value={token} onChange={(v) => { setToken(v); setAsk(null); }} help="Made on your putback account page. It starts with pbk_." />
+        {!ask && <div className="row"><Busy on={busy} className="btn btn-main" disabled={!url || !token || locked('cloud')} onClick={() => after(() => api.connectCloud({ url, token }), 'Connected to putback cloud')}>Connect</Busy><Busy on={busy} className="btn" disabled={!url || !token || locked('cloud')} onClick={() => look({ url, token })}>Move what is here to the cloud</Busy></div>}
       </>}
+      {confirm}
     </section>
   );
 }

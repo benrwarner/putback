@@ -1,6 +1,7 @@
 import { Demo } from './Demo';
 import { Features } from './Features';
 import { Hero } from './Hero';
+import { Plan } from './Plan';
 import { Ways } from './Ways';
 
 const REPO = 'https://github.com/benrwarner/putback';
@@ -11,6 +12,7 @@ export function App() {
     <main id="top">
       <Hero />
       <Ways />
+      <Plan />
       <Features />
       <Demo />
     </main>

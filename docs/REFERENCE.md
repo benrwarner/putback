@@ -20,6 +20,8 @@ Start with `src/core/types.ts`, `adapters.ts`, `service.ts` and `features.ts`: e
 `PUTBACK_DATA_DIR, PUTBACK_PORT (8480), PUTBACK_HOST (0.0.0.0), PUTBACK_TOKEN, PUTBACK_PUBLIC_URL, PUTBACK_NAME, PUTBACK_PRESET (light|balanced|full), PUTBACK_FEATURES (e.g. "+models3d,-photos"), PUTBACK_STORAGE + PUTBACK_STORAGE_<OPTION_KEY upper snake>, PUTBACK_DATABASE_URL (shorthand; picks adapter from scheme postgres:, mysql:, libsql:, file:), PUTBACK_FILES + PUTBACK_FILES_<KEY>, PUTBACK_CATALOG_<ID>_<KEY>`. Any var also accepts a `_FILE` suffix (Docker/K8s secrets).
 
 **Cloud mode** (`PUTBACK_CLOUD_URL` + `PUTBACK_CLOUD_TOKEN`, or connect in setup): the inventory lives in putback cloud ([cloud/](../cloud)). Changes, lookups that add parts and `/mcp` are forwarded there. A full copy in `cloud-copy.db` is refreshed when the cloud says something changed, and serves reads, connected apps and backups, read-only, when the link is down. The configured storage is not touched. Import and sample data are not available yet.
+
+**Moving between home and cloud** (Settings, Storage): "Move what is here to the cloud" replaces the cloud inventory with this one, photos and 3D files included, then connects. "Bring it home" copies the cloud inventory into local storage, then disconnects; the cloud keeps its copy. Before either replaces anything, what is replaced is saved as `backups/before-move-<time>.zip` in the data folder. Restoring a zip while connected restores into the cloud. A move to the cloud is limited by what the cloud accepts: 16 MB of inventory and history, plus its photo and 3D file allowance.
 ```ts
 interface AppConfig { setupDone: boolean; name: string; features: Features;
   storage: {adapter: string; options: Options}; files: {adapter: string; options: Options};
@@ -61,6 +63,7 @@ GET  /library -> { installed: boolean, parts: number, updatedAt, sources: {id,la
 GET  /events                      (SSE, event name "change", data AppEvent; 25 s keep-alive; feature "live")
 GET  /export.json  /export.csv  /export.zip (inventory, CSV, photos and 3D files)
 POST /restore (Snapshot, or the zip as application/zip)
+POST /setup/cloud/preview {url?, token?}  /setup/cloud/move {url, token}  /setup/cloud/home
 POST /import/preview {adapter, options|text}  POST /import {rows, existing?: restock|skip|separate}
 POST /shipments {lines: (PartInput & {quantity, partId?})[], existing?} 201 -> { received, skipped }
 POST /shipments/undo {received}   -> { undone, kept }   (a part whose stock changed since is kept)

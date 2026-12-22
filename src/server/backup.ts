@@ -12,31 +12,41 @@ import { checkSnapshot, parse, snapshot } from './schemas.js';
 export const MAX_ZIP = 512 * 1024 * 1024;
 const MB = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
-const fileKeys = (s: Snapshot) => [...new Set([...s.parts.flatMap((p) => [p.imageKey, p.model?.key]), ...s.projects.map((p) => p.imageKey)].filter((k): k is string => !!k))];
+export const fileKeys = (s: Snapshot) => [...new Set([...s.parts.flatMap((p) => [p.imageKey, p.model?.key]), ...s.projects.map((p) => p.imageKey)].filter((k): k is string => !!k))];
 
-export async function exportZip(rt: Runtime): Promise<Uint8Array<ArrayBuffer>> {
+/** An inventory somewhere: here, in the cloud, or unpacked from a zip. */
+export interface Source { snapshot: Snapshot; file(key: string): Promise<Uint8Array | null> }
+
+export async function here(rt: Runtime): Promise<Source> {
+  return { snapshot: await rt.service.exportAll(), file: (key) => rt.withFiles(async (b) => (await b.get(key))?.data ?? null) };
+}
+
+export async function zipOf(rt: Runtime, from: Source): Promise<Uint8Array<ArrayBuffer>> {
   const { zipSync, strToU8 } = await import('fflate');
-  const s = await rt.service.exportAll();
   const { toCsv } = await rt.load('importers');
-  const zip: Zippable = { 'inventory.json': strToU8(JSON.stringify(s)), 'parts.csv': strToU8(toCsv(await rt.service.listParts({ sort: 'location' }))) };
-  const keys = fileKeys(s);
-  let size = 0;
-  if (keys.length) await rt.withFiles(async (b) => {
-    for (const key of keys) {
-      const f = await b.get(key);
-      if (!f) { rt.log.warn(`Not in the backup, because the file is gone: ${key}`); continue; }
-      if ((size += f.data.length) > MAX_ZIP) throw new AppError('invalid', `The photos and 3D files add up to more than ${MB(MAX_ZIP)}, too much for one backup. Download the inventory alone and copy the file folder by hand.`);
-      // Pictures and models are mostly compressed already
-      zip[`files/${key}`] = [f.data, { level: 0 }];
-    }
+  const s = from.snapshot;
+  const views = s.parts.map((p) => {
+    const inUse = s.allocations.filter((a) => a.partId === p.id).reduce((n, a) => n + a.quantity, 0);
+    return { ...p, inUse, available: p.quantity - inUse, status: 'ok' as const, projectIds: [] };
   });
+  const zip: Zippable = { 'inventory.json': strToU8(JSON.stringify(s)), 'parts.csv': strToU8(toCsv(views)) };
+  let size = 0;
+  for (const key of fileKeys(s)) {
+    const data = await from.file(key);
+    if (!data) { rt.log.warn(`Not in the backup, because the file is gone: ${key}`); continue; }
+    if ((size += data.length) > MAX_ZIP) throw new AppError('invalid', `The photos and 3D files add up to more than ${MB(MAX_ZIP)}, too much for one backup. Download the inventory alone and copy the file folder by hand.`);
+    // Pictures and models are mostly compressed already
+    zip[`files/${key}`] = [data, { level: 0 }];
+  }
   return zipSync(zip) as Uint8Array<ArrayBuffer>;
 }
 
+export const exportZip = async (rt: Runtime) => zipOf(rt, await here(rt));
+
 export const isZip = (d: Uint8Array) => d[0] === 0x50 && d[1] === 0x4b && d[2] === 0x03 && d[3] === 0x04;
 
-/** Replaces everything. Every file is checked before anything changes. */
-export async function restoreZip(rt: Runtime, data: Uint8Array) {
+/** Unpacks a backup and checks every file in it. Changes nothing. */
+export async function openZip(data: Uint8Array): Promise<Source & { files: number; missing: number }> {
   const { unzipSync, strFromU8 } = await import('fflate');
   const bad = (m: string) => new AppError('invalid', `${m} Nothing was changed.`);
   let files: Unzipped, size = 0;
@@ -52,19 +62,38 @@ export async function restoreZip(rt: Runtime, data: Uint8Array) {
   try { json = JSON.parse(strFromU8(files['inventory.json'])); } catch { throw bad('That zip file is damaged.'); }
   const s = checkSnapshot(parse(snapshot, json));
 
-  const found: [string, Uint8Array][] = [];
+  const found = new Map<string, Uint8Array>();
   let missing = 0;
   for (const key of fileKeys(s)) {
     const f = files[`files/${key}`];
     if (!f) { missing++; continue; }
-    if (!validKey(key)) throw bad('That backup holds a file name putback does not use.');
-    if (key.startsWith('models/')) checkModel(f, modelFormat(key.slice(key.lastIndexOf('.') + 1))!);
-    else if (typeOf(key) !== typeOf(`x.${checkImage(f)}`)) throw bad('A picture in that backup does not match its name.');
-    found.push([key, f]);
+    checkFile(key, f, bad);
+    found.set(key, f);
   }
-  const old = fileKeys(await rt.service.exportAll());
-  if (found.length) await rt.withFiles(async (b) => { for (const [key, f] of found) await b.put(key, f, typeOf(key)); });
+  return { snapshot: s, file: async (key) => found.get(key) ?? null, files: found.size, missing };
+}
+
+/** A file must be what its name says before it is kept. */
+export function checkFile(key: string, f: Uint8Array, bad: (m: string) => AppError) {
+  if (!validKey(key)) throw bad('That backup holds a file name putback does not use.');
+  if (key.startsWith('models/')) checkModel(f, modelFormat(key.slice(key.lastIndexOf('.') + 1))!);
+  else if (typeOf(key) !== typeOf(`x.${checkImage(f)}`)) throw bad('A picture in that backup does not match its name.');
+}
+
+/** Replaces everything here. The files go in first, so a failure leaves the old inventory as it was. */
+export async function replaceHere(rt: Runtime, from: Source) {
+  const s = from.snapshot, old = fileKeys(await rt.service.exportAll());
+  let files = 0, missing = 0;
+  for (const key of fileKeys(s)) {
+    const data = await from.file(key);
+    if (!data) { missing++; continue; }
+    await rt.withFiles((b) => b.put(key, data, typeOf(key)));
+    files++;
+  }
   await rt.service.restore(s);
   await rt.removeFiles(old);
-  return { parts: s.parts.length, projects: s.projects.length, files: found.length, missing };
+  return { parts: s.parts.length, projects: s.projects.length, files, missing };
 }
+
+/** Replaces everything. Every file is checked before anything changes. */
+export const restoreZip = async (rt: Runtime, data: Uint8Array) => replaceHere(rt, await openZip(data));
