@@ -1,6 +1,5 @@
 import type { Account, Token } from './auth';
-import { PLANS, type Plan } from './config';
-import { REFUND_DAYS } from './manage';
+import { PLANS, REFUND_DAYS, type Plan } from './config';
 import { ENDED, ENTITLED, type Subscription } from './store';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

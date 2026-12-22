@@ -1,12 +1,9 @@
 /** Changing an account's email address and deleting an account. Both are confirmed by an emailed link. */
 import type Stripe from 'stripe';
 import type { Account } from './auth';
-import type { Env } from './config';
+import { REFUND_DAYS, type Env } from './config';
 import { ENDED, store } from './store';
 import { idOf } from './sync';
-
-/** A first payment is refunded in full when the account is deleted this soon after it, as the refund terms say. */
-export const REFUND_DAYS = 14;
 
 const money = (amount: number, currency: string) => {
   const f = new Intl.NumberFormat('en-US', { style: 'currency', currency });
