@@ -27,8 +27,8 @@ export function Demo() {
   return (
     <section ref={ref} className="demo" id="demo">
       <div className="demo-head">
-        <h2>Try the real thing.</h2>
-        <p>This is putback itself, running in your browser with sample parts. Use a part, open a project, break something. Nothing is saved.</p>
+        <h2>This is the actual app.</h2>
+        <p>Running in your browser with sample parts. Big enough to read from across the room, on a wall tablet or a TV. Break something, nothing is saved.</p>
       </div>
       <div className="says js-only" role="group" aria-label="Tell the agent">
         <p>Tell the agent:</p>
