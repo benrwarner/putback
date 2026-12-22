@@ -1,0 +1,2 @@
+# A project in the demo exists only until the page reloads
+/demo/projects/:id /demo/projects/ 302

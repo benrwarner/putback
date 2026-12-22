@@ -15,6 +15,7 @@ let lastPage = 0; // the wall comes back where you left it
 export function Wall() {
   const { parts, summary, tag, toast, reload } = useData();
   const small = useNarrow();
+  const tight = useNarrow('(max-width: 899px)');
   const wide = useNarrow('(min-width: 1500px)');
   const [ref, box] = useBox<HTMLDivElement>();
   const [page, setPage] = useState(lastPage);
@@ -74,7 +75,7 @@ export function Wall() {
   const low = parts.filter((p) => p.status !== 'ok').sort((a, b) => a.available - b.available);
   return (
     <div className="wall-view">
-      <Metrics s={summary} small={small} />
+      <Metrics s={summary} small={tight} />
       <div className="wall-area">
         <div className="wall-col">
           <div className="wall" ref={ref} {...swipe}>

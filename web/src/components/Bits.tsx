@@ -1,9 +1,9 @@
 import { IconChevronLeft, IconChevronRight, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
-import { go } from '../lib/route';
+import { at, go } from '../lib/route';
 
 export function Link({ to, onClick, ...p }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) {
-  return <a {...p} href={to} onClick={(e) => { onClick?.(e); if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(to); }} />;
+  return <a {...p} href={at(to)} onClick={(e) => { onClick?.(e); if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go(to); }} />;
 }
 
 export function Stepper({ value, onChange, min = 1, max = 1_000_000, label }: { value: number; onChange(n: number): void; min?: number; max?: number; label: string }) {

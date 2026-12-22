@@ -3,6 +3,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import costs from '../../src/core/costs.json';
 import { FEATURES, PRESETS, type FeatureId, type Features, type PresetId } from '../../src/core/features';
 import { Icon } from './Icon';
+import { Demo } from './Demo';
+import { Projects } from './Projects';
 import { HeroStage } from './Stage';
 import { useStill } from './still';
 
@@ -13,15 +15,17 @@ const RUN = RUN_PARTS.join(' ');
 
 export function App() {
   return <>
-    <header className="top"><a className="mark" href="#top">putback</a><nav><a href="#run">Run it</a><a href="#cloud">Cloud</a><a className="btn btn-dark" href={REPO}>GitHub</a></nav></header>
+    <header className="top"><a className="mark" href="#top">putback</a><nav><a href="#projects">Projects</a><a href="#demo">Demo</a><a href="#run">Run it</a><a href="#cloud">Cloud</a><a className="btn btn-dark" href={REPO}>GitHub</a></nav></header>
     <main id="top">
       <HeroStage>
         <h1>Know where every part is.</h1>
         <div className="hero-side">
-          <p>An open source parts inventory you can read from across the room, and that your AI agent can use.</p>
-          <div className="row"><a className="btn btn-main" href="#run">Run it yourself</a><a className="btn" href="#cloud">Cloud coming soon</a></div>
+          <p>An open source parts inventory you can read from across the room, and that your AI agent can use. <a href="#cloud">Cloud storage and MCP access</a> are coming soon.</p>
+          <div className="row"><a className="btn btn-main" href="#demo">Try the demo</a><a className="btn" href="#run">Run it yourself</a></div>
         </div>
       </HeroStage>
+      <Projects />
+      <Demo />
       <Drain />
       <Lookup />
       <Costs />

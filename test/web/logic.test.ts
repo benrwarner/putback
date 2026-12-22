@@ -5,6 +5,7 @@ import { MemoryStore } from '../../src/storage/memory';
 import { seed } from '../../web/dev/seed';
 import { fitRows, layoutWall, packRows, type Shelf } from '../../web/src/lib/fit';
 import { place, short } from '../../web/src/lib/labels';
+import { inside } from '../../web/src/lib/route';
 import { filterParts, type Filters } from '../../web/src/lib/search';
 import { layoutBar } from '../../web/src/views/Metrics';
 
@@ -81,4 +82,9 @@ describe('contrast', () => {
     const bad = [...TEXT.map((p) => [...p, 4.5] as const), ...EDGES.map((p) => [...p, 3] as const)].map(([a, b, min]) => ({ pair: `${a} on ${b}`, ratio: +ratio(t[a]!, t[b]!).toFixed(2), min })).filter((x) => x.ratio < x.min);
     expect(bad).toEqual([]);
   });
+});
+
+it('reads its own path wherever it is served from', () => {
+  expect(['/', '/find', '/find/', '/demo'].map((p) => inside(p, ''))).toEqual(['/', '/find', '/find', '/demo']);
+  expect(['/demo', '/demo/', '/demo/find', '/demo/projects/', '/demography'].map((p) => inside(p, '/demo'))).toEqual(['/', '/', '/find', '/projects', '/demography']);
 });

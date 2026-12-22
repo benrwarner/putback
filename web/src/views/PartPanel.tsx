@@ -7,7 +7,7 @@ import { Sheet } from '../components/Sheet';
 import { api, message } from '../lib/api';
 import { useData, useLoad } from '../lib/data';
 import { ago, movementText, num, place, statusWord } from '../lib/labels';
-import { closeSheet, go } from '../lib/route';
+import { at, closeSheet, go } from '../lib/route';
 import { PartForm } from './PartForm';
 
 const BENCH = '';
@@ -28,7 +28,7 @@ export function PartPanel({ id }: { id: string }) {
       </div>
       <Actions key={p.id} p={p} />
       {p.usedIn.length > 0 && <section className="block"><h3>Where it is in use</h3><ul className="uses">{p.usedIn.map((u) => (
-        <li key={u.projectId ?? 'bench'}>{u.projectId ? <a href={`/projects/${u.projectId}`} onClick={(e) => { e.preventDefault(); go(`/projects/${u.projectId}`); }}>{u.projectName ?? 'A deleted project'}</a> : <span>On the bench</span>}<b>{num(u.quantity)}</b></li>
+        <li key={u.projectId ?? 'bench'}>{u.projectId ? <a href={at(`/projects/${u.projectId}`)} onClick={(e) => { e.preventDefault(); go(`/projects/${u.projectId}`); }}>{u.projectName ?? 'A deleted project'}</a> : <span>On the bench</span>}<b>{num(u.quantity)}</b></li>
       ))}</ul></section>}
       <Facts p={p} />
       {p.recent.length > 0 && <section className="block"><h3>History</h3><ul className="history">{p.recent.map((m) => (

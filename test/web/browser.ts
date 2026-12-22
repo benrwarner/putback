@@ -5,7 +5,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { startMock, type MockOptions } from '../../web/dev/mock';
 
-export const SIZES = { '1920x1080': [1920, 1080], '1440x900': [1440, 900], '1280x720': [1280, 720], '1024x768': [1024, 768], '390x844': [390, 844] } as const;
+export const SIZES = { '1920x1080': [1920, 1080], '1440x900': [1440, 900], '1280x720': [1280, 720], '1024x768': [1024, 768], '768x1024': [768, 1024], '390x844': [390, 844] } as const;
 
 /** The built app in a real Chrome against the mock server. */
 export async function start() {

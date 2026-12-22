@@ -73,8 +73,8 @@
 .low-n b { font-size: 1.5rem; font-weight: 800; font-stretch: 118%; }
 .low-n.is-out b { color: var(--out); }
 .more { color: var(--quiet); font-weight: 600; padding: 4px 0; }
-@media (max-width: 699px) {
-  .wall-view { gap: 10px; }
+/* two rows of numbers, once one row would push them into each other */
+@media (max-width: 899px) {
   .metrics { flex-wrap: wrap; gap: 8px; }
   .metric span { font-size: .85rem; }
   .owned { flex: 1; order: 0; padding-block: 2px; }
@@ -87,6 +87,9 @@
   .strip span { min-width: 3px; display: flex; }
   .strip i { flex: 1; border-radius: 2px; border-width: 2px; }
   .seg-none { min-height: 56px; }
+}
+@media (max-width: 699px) {
+  .wall-view { gap: 10px; }
   .wall { gap: 8px; }
   .wall-row, .shelf-drawers { gap: 6px; }
   .ledge { height: 24px; font-size: .85rem; padding: 0 7px; }

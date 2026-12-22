@@ -18,17 +18,21 @@ You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weath
 
 - **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV.
 - **Made for agents.** 18 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
-- **Knows which project has what.** Parts in a project still count as yours, and go back in the drawer when you are done.
+- **Knows which project has what.** Parts in a project still count as yours. When a build is done, tell your agent and it puts each part back in its own drawer.
 - **Look up a part by its number.** LCSC needs no key. DigiKey and Mouser use your free keys. A folder of your own CSV files works offline.
 - **3D models** from EasyEDA and KiCad, or your own STEP and STL files.
 - **Fits your homelab.** SQLite, Postgres, MySQL or a plain JSON file. Home Assistant, n8n, ntfy, Prometheus. Docker, k3s, CasaOS.
 - **You see what each feature costs.** Every switch has its measured memory beside it, from about 88 MB for the basics to 110 MB for everything.
 
+![The projects view. Each project shows its parts and how many of each it is holding.](docs/images/projects.png)
+
+*The projects view: what each build is holding right now.*
+
 ## Status
 
 putback is new: this is version 0.1, and few people have run it. Keep a backup (Settings, Import and backup).
 
-**How it was made.** [Ben Warner](https://github.com/benrwarner) set the idea and the requirements. The code, tests and docs were written by AI agents (Claude), and a separate agent tried to break the result before release. It has 544 automated tests, including thousands of concurrent stock changes and killing the server mid-write.
+**How it was made.** [Ben Warner](https://github.com/benrwarner) set the idea and the requirements. The code, tests and docs were written by AI agents (Claude), and a separate agent tried to break the result before release. It has 553 automated tests, including thousands of concurrent stock changes and killing the server mid-write.
 
 **Not yet confirmed against the real thing:** live lookups on LCSC, EasyEDA, DigiKey and Mouser, and real ntfy, Gotify, Discord, n8n, Homebox, InvenTree, Nextcloud and S3 servers. These follow each service's documentation and pass tests against stand-ins. If you try one, please [open an issue](https://github.com/benrwarner/putback/issues) either way.
 
