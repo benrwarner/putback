@@ -74,5 +74,5 @@ async function prices(env: Env, stripe: Stripe) {
     const amount = new Intl.NumberFormat('en-US', { style: 'currency', currency: p.currency }).format((p.unit_amount ?? 0) / 100);
     return `${amount} a ${p.recurring?.interval ?? 'month'}`;
   };
-  return { storage: await show('storage'), mcp: await show('mcp') };
+  return { cloud: await show('cloud') };
 }

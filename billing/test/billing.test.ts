@@ -55,7 +55,7 @@ beforeAll(async () => {
 afterAll(() => proxy.dispose());
 beforeEach(async () => {
   for (const t of ['events', 'subscriptions', 'checkouts', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
-  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', SESSION_SECRET: 's'.repeat(32), PRICE_STORAGE: 'price_storage', PRICE_MCP: 'price_mcp' };
+  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', SESSION_SECRET: 's'.repeat(32), PRICE_CLOUD: 'price_cloud' };
   fake = fakeStripe();
 });
 
@@ -78,62 +78,66 @@ const account = async (cookie: string) => (await call('/account', { headers: { c
 
 describe('checkout', () => {
   it('redirects to Stripe with the plan and our own reference', async () => {
-    const { r } = await subscribe('storage');
+    const { r } = await subscribe('cloud');
     expect(r.status).toBe(303);
     expect(r.headers.get('location')).toBe('https://pay.test/cs_1');
-    expect(fake.calls[0].params).toMatchObject({ mode: 'subscription', ui_mode: 'hosted_page', line_items: [{ price: 'price_storage', quantity: 1 }], subscription_data: { metadata: { plan: 'storage' } } });
+    expect(fake.calls[0].params).toMatchObject({ mode: 'subscription', ui_mode: 'hosted_page', line_items: [{ price: 'price_cloud', quantity: 1 }], subscription_data: { metadata: { plan: 'cloud' } } });
   });
   it('gives a repeated click the same page', async () => {
-    const first = await subscribe('storage');
-    expect((await subscribe('storage', first.cookie)).session).toBe(first.session);
+    const first = await subscribe('cloud');
+    expect((await subscribe('cloud', first.cookie)).session).toBe(first.session);
     expect(fake.sessions.size).toBe(1);
   });
   it('retries after a timeout with the same key and parameters', async () => {
     fake.break(true);
-    const failed = await post('/checkout', { plan: 'mcp' });
+    const failed = await post('/checkout', { plan: 'cloud' });
     expect(failed.status).toBe(502);
     fake.break(false);
-    await subscribe('mcp', cookieOf(failed));
+    await subscribe('cloud', cookieOf(failed));
     expect(fake.calls[1]).toEqual(fake.calls[0]);
   });
-  it('does not sell a plan twice, and reuses the customer for the second plan', async () => {
-    const a = await subscribe('storage');
-    fake.pay(a.session);
-    const again = await post('/checkout', { plan: 'storage' }, a.cookie);
+  it('does not sell the plan twice, and keeps the customer when someone comes back', async () => {
+    const a = await subscribe('cloud');
+    const id = fake.pay(a.session);
+    const again = await post('/checkout', { plan: 'cloud' }, a.cookie);
     expect(again.headers.get('location')).toBe(`${ORIGIN}/account`);
     const [{ customer_id }] = await rows('SELECT customer_id FROM accounts');
-    const b = await subscribe('mcp', a.cookie);
+    fake.subs.get(id).status = 'canceled';
+    await deliver('customer.subscription.deleted', { id });
+    const b = await subscribe('cloud', a.cookie);
     expect(fake.sessions.get(b.session).customer).toBe(customer_id);
   });
-  it('expires the other plan’s unpaid page so there is only ever one customer', async () => {
-    const a = await subscribe('storage');
-    await subscribe('mcp', a.cookie);
+  it('replaces the unpaid page when the price changes', async () => {
+    const a = await subscribe('cloud');
+    env.PRICE_CLOUD = 'price_new';
+    const b = await subscribe('cloud', a.cookie);
     expect(fake.sessions.get(a.session).status).toBe('expired');
+    expect(fake.sessions.get(b.session).line_items[0].price).toBe('price_new');
   });
   it('refuses other sites, unknown plans and a live key without the switch', async () => {
-    expect((await post('/checkout', { plan: 'storage' }, '', 'https://evil.test')).status).toBe(403);
+    expect((await post('/checkout', { plan: 'cloud' }, '', 'https://evil.test')).status).toBe(403);
     expect((await post('/checkout', { plan: 'gold' })).status).toBe(400);
     env.STRIPE_SECRET_KEY = 'sk_live_x';
-    expect((await post('/checkout', { plan: 'storage' })).status).toBe(503);
+    expect((await post('/checkout', { plan: 'cloud' })).status).toBe(503);
   });
 });
 
 describe('return from Stripe', () => {
   it('records the subscription for its owner only', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     fake.pay(a.session);
     expect((await call(`/welcome?session_id=${a.session}`)).status).toBe(404);
-    const other = await subscribe('mcp');
+    const other = await subscribe('cloud');
     expect((await call(`/welcome?session_id=${a.session}`, { headers: { cookie: other.cookie } })).status).toBe(404);
     expect((await call(`/welcome?session_id=${a.session}`, { headers: { cookie: a.cookie } })).status).toBe(303);
     expect(await account(a.cookie)).toContain('Renews');
   });
   it('does not call an unpaid checkout finished', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     expect(await (await call(`/welcome?session_id=${a.session}`, { headers: { cookie: a.cookie } })).text()).toContain('not confirmed');
   });
   it('ignores a forged cookie', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     fake.pay(a.session);
     await deliver('checkout.session.completed', fake.sessions.get(a.session));
     expect(await account(a.cookie.slice(0, -4) + 'AAAA')).toContain('No subscriptions');
@@ -145,14 +149,14 @@ describe('webhooks', () => {
     expect((await call('/webhook', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: '{}' })).status).toBe(400);
   });
   it('handles an event once', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     fake.pay(a.session);
     expect(await (await deliver('checkout.session.completed', fake.sessions.get(a.session), 'evt_same')).text()).toBe('ok');
     expect(await (await deliver('checkout.session.completed', fake.sessions.get(a.session), 'evt_same')).text()).toBe('already handled');
     expect(await rows('SELECT * FROM subscriptions')).toHaveLength(1);
   });
   it('stores what Stripe says now, not the event’s old copy', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     const id = fake.pay(a.session);
     const old = fake.subs.get(id);
     fake.subs.set(id, { ...old, status: 'past_due' });
@@ -161,7 +165,7 @@ describe('webhooks', () => {
     expect(await account(a.cookie)).toContain('payment failed');
   });
   it('never brings an ended subscription back', async () => {
-    const a = await subscribe('storage');
+    const a = await subscribe('cloud');
     const id = fake.pay(a.session);
     fake.subs.get(id).status = 'canceled';
     await deliver('customer.subscription.deleted', { id });
@@ -170,13 +174,13 @@ describe('webhooks', () => {
     expect((await rows('SELECT status FROM subscriptions'))[0].status).toBe('canceled');
   });
   it('asks Stripe to resend when the account is not saved, and records nothing', async () => {
-    fake.subs.set('sub_x', { id: 'sub_x', metadata: { app: 'putback', account: 'nobody', plan: 'storage' } });
+    fake.subs.set('sub_x', { id: 'sub_x', metadata: { app: 'putback', account: 'nobody', plan: 'cloud' } });
     await expect(deliver('customer.subscription.created', { id: 'sub_x' }, 'evt_early')).rejects.toThrow('not saved');
     expect(await rows('SELECT * FROM events')).toHaveLength(0);
   });
   it('rejects a price that is not the plan’s, and ignores other products', async () => {
-    const a = await subscribe('storage');
-    const id = fake.pay(a.session, { items: { data: [{ price: { metadata: { putback_plan: 'mcp' } } }] } });
+    const a = await subscribe('cloud');
+    const id = fake.pay(a.session, { items: { data: [{ price: { metadata: { putback_plan: 'other' } } }] } });
     await deliver('customer.subscription.created', { id });
     fake.subs.set('sub_other', { id: 'sub_other', metadata: {} });
     await deliver('customer.subscription.created', { id: 'sub_other' });
@@ -185,7 +189,7 @@ describe('webhooks', () => {
 });
 
 it('sends a subscriber to the billing portal', async () => {
-  const a = await subscribe('storage');
+  const a = await subscribe('cloud');
   fake.pay(a.session);
   await deliver('checkout.session.completed', fake.sessions.get(a.session));
   const r = await post('/portal', {}, a.cookie);

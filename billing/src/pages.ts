@@ -17,7 +17,7 @@ button{font:inherit;background:#10262f;color:#fff;border:0;border-radius:6px;pad
 }
 
 export const plansBody = (prices: Record<Plan, string>) =>
-  `<p>Use one, both or neither. You can still host all of putback yourself.</p>` +
+  `<p>Optional. You can still host all of putback yourself.</p>` +
   (Object.keys(PLANS) as Plan[]).map((p) => `<section><h2>${esc(PLANS[p].name)}: ${esc(prices[p])}</h2><p>${esc(PLANS[p].blurb)}</p>
 <form method="post" action="/checkout"><input type="hidden" name="plan" value="${p}"><button>Subscribe</button></form></section>`).join('') +
   `<p><a href="/account">Your subscriptions</a></p>`;

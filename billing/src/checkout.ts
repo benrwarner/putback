@@ -8,9 +8,9 @@ export async function startCheckout(env: Env, stripe: Stripe, account: string, p
   const db = store(env.DB);
   await db.addAccount(account);
 
-  // Settle every unfinished checkout first. Another plan's open page is expired so one person can't end up as two customers.
+  // Settle an unfinished checkout first
   for (const c of await db.openCheckouts(account)) {
-    const next = await settle(env, stripe, db, c, c.plan === plan);
+    const next = await settle(env, stripe, db, c);
     if (next) return next;
   }
   if ((await db.subscriptions(account)).some((s) => s.plan === plan && !ENDED.includes(s.status))) return `${origin}/account`;
@@ -47,15 +47,13 @@ async function create(stripe: Stripe, db: Store, c: Checkout) {
 }
 
 /** Returns a URL if this checkout is where the browser should go; otherwise leaves it closed. */
-async function settle(env: Env, stripe: Stripe, db: Store, c: Checkout, resume: boolean): Promise<string | null> {
+async function settle(env: Env, stripe: Stripe, db: Store, c: Checkout): Promise<string | null> {
   // Stripe forgets idempotency keys after a day, and an unused session expires in the same time
   if (!c.session_id && Date.now() - c.created_at > 23 * 3600_000) { await db.closeCheckout(c.id).run(); return null; }
   let session = c.session_id ? await stripe.checkout.sessions.retrieve(c.session_id) : await create(stripe, db, c);
   if (session.status === 'open') {
-    if (resume) {
-      // Resend what was saved only if the price is still the one on sale
-      if (JSON.parse(c.params).line_items[0].price === env[PLANS[c.plan].price]) return session.url!;
-    }
+    // Go back to the same page only if its price is still the one on sale
+    if (JSON.parse(c.params).line_items[0].price === env[PLANS[c.plan].price]) return session.url!;
     session = await stripe.checkout.sessions.expire(session.id);
   }
   const subscription = idOf(session.subscription);
