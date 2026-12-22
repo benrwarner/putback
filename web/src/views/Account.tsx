@@ -65,8 +65,14 @@ function Plan({ a }: { a: CloudAccount }) {
         <Busy on={busy} className="btn" onClick={() => out(false)}>Sign out</Busy>
         {sure ? <Busy on={busy} className="btn btn-danger" onClick={() => out(true)}>Yes, sign out every browser</Busy>
           : <button type="button" className="btn btn-quiet" onClick={() => setSure(true)}>Sign out everywhere</button>}
+        <a className="btn btn-quiet" href="/account/email">Change email</a>
       </div>
       <p className="quiet">Agents and devices stay connected. Remove those under Agents and devices.</p>
+    </section>
+    <section className="set">
+      <h2>Delete account</h2>
+      <p>Cancels the plan and erases your cloud inventory. <Link to="/account/data">Download a copy</Link> first if you want to keep it.</p>
+      <div className="row"><a className="btn btn-quiet" href="/account/delete">Delete account</a></div>
     </section>
   </>;
 }

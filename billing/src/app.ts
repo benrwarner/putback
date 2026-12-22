@@ -1,9 +1,10 @@
 import Stripe from 'stripe';
-import { accountFrom, authenticate, cleanEmail, createLink, createToken, dropLink, LINK_MINUTES, noCookie, peekLink, revokeToken, signOut, signOutEverywhere, tokens, useLink } from './auth';
+import { accountFrom, authenticate, cleanEmail, createLink, createToken, dropLink, LINK_MINUTES, noCookie, peekConfirmation, peekLink, revokeToken, sessionHash, signOut, signOutEverywhere, tokens, useConfirmation, useLink, type Confirms } from './auth';
+import { changeEmail, deleteAccount, expireCheckouts } from './manage';
 import { startCheckout } from './checkout';
 import { authorize, metadata, register, returnTo, token as oauthToken } from './oauth';
 import { canSignIn, closed, isPlan, PLANS, type Env, type Plan } from './config';
-import { accountBody, confirmBody, page, plansBody, signInBody, tokenBody } from './pages';
+import { accountBody, confirmBody, confirmChangeBody, deleteBody, emailBody, page, plansBody, signInBody, tokenBody } from './pages';
 import { store } from './store';
 import { idOf, syncSubscription } from './sync';
 import { webhook } from './webhook';
@@ -79,6 +80,79 @@ export async function handle(req: Request, env: Env, stripe?: Stripe): Promise<R
   const account = await accountFrom(env.DB, req);
   const signIn = () => see(`${url.origin}/signin`);
   const db = store(env.DB);
+  const back = '<p><a href="/account">Your account</a></p>';
+
+  /** Emails a confirmation link. Returns the page to show if that was not possible. */
+  async function sendConfirmation(to: string, confirms: Confirms, subject: string, what: string) {
+    const token = await createLink(env.DB, to, req.headers.get('cf-connecting-ip') ?? '', Date.now(), confirms);
+    if (!token) return page('Too many tries', `<p>Use the newest link in your email, or try again later.</p>${back}`, 429);
+    try {
+      await env.EMAIL!.send({
+        from: env.EMAIL_FROM!,
+        to,
+        subject,
+        text: `${what}\n\n${url.origin}/account/confirm?token=${token}\n\nOpen it in the browser you are signed in with. It works once, for ${LINK_MINUTES} minutes. If you did not ask for it, ignore this email.`,
+      });
+    } catch (e) {
+      console.error('confirmation email failed', e instanceof Error ? e.message : e);
+      await dropLink(env.DB, token);
+      return page('Could not send the email', back, 502);
+    }
+    return null;
+  }
+
+  if (url.pathname === '/account/email' && (req.method === 'GET' || req.method === 'POST')) {
+    if (!account) return signIn();
+    if (!canSignIn(env)) return page('Coming soon', back, 503);
+    if (req.method === 'GET') return page('Change email', emailBody(account.email));
+    const email = cleanEmail(await form('email'));
+    if (!email || email === account.email) return page('Change email', `<p>Enter a different email address.</p>${emailBody(account.email)}`, 400);
+    const failed = await sendConfirmation(email, { purpose: 'email', account: account.id }, 'Confirm your new putback email', 'Open this link to use this address for your putback account:');
+    return failed ?? page('Check your email', `<p>We sent a link to the new address. Nothing changes until you open it.</p>${back}`);
+  }
+
+  if (url.pathname === '/account/delete' && (req.method === 'GET' || req.method === 'POST')) {
+    if (!account) return signIn();
+    if (!canSignIn(env) || !env.CLOUD) return page('Not available', `<p>Accounts can't be deleted here yet.</p>${back}`, 503);
+    if (req.method === 'GET') return page('Delete account', deleteBody(account.email));
+    const failed = await sendConfirmation(account.email, { purpose: 'delete', account: account.id }, 'Confirm deleting your putback account', 'Open this link to delete your putback account:');
+    return failed ?? page('Check your email', `<p>We sent you a link. Nothing is deleted until you open it and confirm.</p>${back}`);
+  }
+
+  if (url.pathname === '/account/confirm' && (req.method === 'GET' || req.method === 'POST')) {
+    const token = String((req.method === 'GET' ? url.searchParams.get('token') : await form('token')) ?? '');
+    if (!account) return page('Sign in first', '<p><a href="/signin">Sign in</a> to this account, then open the link again.</p>', 401);
+    const expired = () => page('Link expired', `<p>It was already used, is too old, or belongs to another account.</p>${back}`, 400);
+    if (req.method === 'GET') {
+      const link = await peekConfirmation(env.DB, token, account.id);
+      return link ? page(link.purpose === 'delete' ? 'Delete account' : 'Change email', confirmChangeBody(link.purpose, link.email, token)) : expired();
+    }
+    const link = await useConfirmation(env.DB, token, account.id);
+    if (!link) return expired();
+    const api = env.STRIPE_SECRET_KEY ? (stripe ?? client(env)) : null;
+    if (link.purpose === 'email') {
+      if (!(await changeEmail(env, account, link.email, await sessionHash(req)))) return page('Not changed', `<p>That address already has a putback account.</p>${back}`, 409);
+      // The account has moved already; Stripe's copy of the address is only for its receipts
+      if (api) {
+        await (async () => {
+          await expireCheckouts(env, api, account.id);
+          if (account.customer_id) await api.customers.update(account.customer_id, { email: link.email });
+        })().catch((e: unknown) => console.error('could not tell Stripe the new address', e instanceof Error ? e.message : e));
+      }
+      // Tell the old address, so a change its owner did not make does not go unnoticed
+      await env.EMAIL?.send({ from: env.EMAIL_FROM!, to: account.email, subject: 'Your putback email was changed', text: `Your putback account now signs in with ${link.email}.` })
+        .catch((e: unknown) => console.error('notice to the old address failed', e instanceof Error ? e.message : e));
+      return page('Email changed', `<p>Sign in with the new address from now on.</p>${back}`);
+    }
+    if (!env.CLOUD) return page('Not available', `<p>Accounts can't be deleted here yet.</p>${back}`, 503);
+    try {
+      await deleteAccount(env, api, account);
+    } catch (e) {
+      console.error('account deletion failed', e instanceof Error ? e.message : e);
+      return page('Not finished', '<p>Something went wrong before everything was deleted. <a href="/signin">Sign in</a> and delete the account again.</p>', 502);
+    }
+    return page('Account deleted', '<p>Your subscription is cancelled and your putback cloud data is gone.</p>', 200, { 'set-cookie': noCookie() });
+  }
 
   if (url.pathname === '/oauth/authorize' && (req.method === 'GET' || req.method === 'POST') && canSignIn(env)) return authorize(env, req, account);
 

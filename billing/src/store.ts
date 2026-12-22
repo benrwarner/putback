@@ -11,6 +11,8 @@ export const ENTITLED = ['active', 'trialing', 'past_due'];
 export const store = (db: D1Database) => ({
   account: (id: string) => db.prepare('SELECT id, customer_id FROM accounts WHERE id = ?').bind(id).first<{ id: string; customer_id: string | null }>(),
 
+  deleted: async (id: string) => !!(await db.prepare('SELECT 1 FROM deleted_accounts WHERE id = ?').bind(id).first()),
+
   openCheckouts: async (account: string) => (await db.prepare('SELECT * FROM checkouts WHERE account_id = ? AND open = 1').bind(account).all<Checkout>()).results,
   /** Does nothing if this account already has an open checkout for the plan. */
   addCheckout: (id: string, account: string, plan: Plan, params: string) =>
