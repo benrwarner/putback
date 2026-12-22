@@ -36,20 +36,26 @@ Partwall is new: this is version 0.1, and few people have run it. Keep a backup 
 
 ## Run it
 
-You need Node 22, or Docker.
+```
+docker run -d --name partwall -p 8480:8480 -v partwall:/data ghcr.io/benrwarner/partwall
+```
+
+Then open `http://<this machine>:8480`. The image is for amd64 and arm64, so a Raspberry Pi 4 or an Apple silicon Mac should work.
+
+To build it yourself, with Docker:
 
 ```
 git clone https://github.com/benrwarner/partwall && cd partwall
-docker compose up -d --build        # then open http://<this machine>:8480
+docker compose up -d --build
 ```
 
-Without Docker:
+Or with Node 22:
 
 ```
 npm ci && npm run build && npm start
 ```
 
-The first screen asks how much Partwall should do. Two clicks and you are on the wall. Everything is kept in `./data`, so back up that folder.
+The first screen asks how much Partwall should do. Two clicks and you are on the wall. Everything is kept in the data folder: the `partwall` volume above, or `./data` with Compose or Node. Back it up.
 
 | You run | Use |
 |---|---|
