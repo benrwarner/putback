@@ -23,7 +23,7 @@ export function Features() {
             <p>Done. The count is updated.</p>
           </div>
           <h3>An agent that can use it</h3>
-          <p>18 MCP tools that take plain names. Claude Code and other agents can find, take and return parts.</p>
+          <p>19 MCP tools that take plain names. Claude Code and other agents can find, take and return parts.</p>
         </Rise>
         <Rise className="card" delay={0.16}>
           <div className="shot held" aria-hidden="true">
