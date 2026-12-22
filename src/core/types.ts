@@ -54,8 +54,10 @@ export interface Part {
 
 export type StockStatus = 'ok' | 'low' | 'out';
 export interface PartView extends Part {
-  /** quantity - inUse */
+  /** free to take: quantity - inUse - reserved. The drawer physically holds available + reserved. */
   available: number;
+  /** held for projects that are still being planned or built: in the drawer, but spoken for */
+  reserved: number;
   /** sum of allocations */
   inUse: number;
   status: StockStatus;
@@ -71,6 +73,9 @@ export interface Project {
 /** Units of a part that are out of their drawer. projectId null = "on the bench" (taken, no project). */
 export interface Allocation { id: string; partId: string; projectId: string | null; quantity: number; updatedAt: string }
 
+/** Units still in their drawer that a project has claimed, usually while it is being planned. One per part and project. */
+export interface Reservation { id: string; partId: string; projectId: string; quantity: number; actor: string; updatedAt: string }
+
 export type MovementKind = 'added' | 'used' | 'returned' | 'consumed' | 'counted' | 'moved';
 export interface Movement {
   id: string; at: string; kind: MovementKind; partId: string; partName: string;
@@ -83,17 +88,19 @@ export interface Movement {
 }
 
 export interface ProjectPart { part: PartView; quantity: number }
-export interface ProjectView extends Project { partCount: number; unitCount: number; holds: { partId: string; quantity: number }[] }
-export interface ProjectDetail extends ProjectView { parts: ProjectPart[]; recent: Movement[] }
+/** `holds` are out of their drawers; `reserved` are still in them. partCount and unitCount cover holds only. */
+export interface ProjectView extends Project { partCount: number; unitCount: number; reservedCount: number; holds: { partId: string; quantity: number }[]; reserved: { partId: string; quantity: number }[] }
+export interface ProjectDetail extends ProjectView { parts: ProjectPart[]; reservedParts: (ProjectPart & { actor: string })[]; recent: Movement[] }
 export interface PartDetail extends PartView {
   usedIn: { projectId: string | null; projectName: string | null; quantity: number }[];
+  reservedFor: { projectId: string; projectName: string | null; quantity: number; actor: string }[];
   recent: Movement[];
 }
 
 export interface Summary {
   /** distinct part records */ partTypes: number;
   /** sum(quantity) */ units: number;
-  available: number; inProjects: number; onBench: number;
+  available: number; inProjects: number; onBench: number; reserved: number;
   low: number; out: number;
   projects: number; activeProjects: number;
   byCategory: { category: Category; types: number; units: number; available: number }[];
@@ -132,6 +139,8 @@ export type AppEvent =
 export interface Snapshot {
   format: 'putback'; version: 1; exportedAt: string;
   parts: Part[]; projects: Project[]; allocations: Allocation[]; movements: Movement[];
+  /** absent in backups made before parts could be reserved */
+  reservations?: Reservation[];
 }
 
 /** Every error a person or agent can cause. `message` must say what happened and what to do. */

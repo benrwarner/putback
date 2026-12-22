@@ -178,9 +178,24 @@ describe.each(KINDS)('$name', (k) => {
     expect((await a.tx((t) => t.listParts())).length).toBe(2);
   });
 
+  it('upgrades a database made before parts could be reserved, keeping what is in it', async () => {
+    const s = await empty(k);
+    const p = part();
+    await s.tx((t) => t.putPart(p));
+    if (k.id !== 'json') {
+      await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { await q('DROP TABLE pb_reservations'); await q('UPDATE pb_meta SET version = 1'); });
+    }
+    await s.close();
+    const again = await open(k);
+    const r = { id: randomUUID(), partId: p.id, projectId: 'pr', quantity: 2, actor: 'Claude', updatedAt: T };
+    await again.tx((t) => t.putReservation(r));
+    expect(await again.tx((t) => t.listReservations({ partId: p.id }))).toEqual([r]);
+    expect((await again.tx((t) => t.listParts())).map((x) => x.id)).toEqual([p.id]);
+  });
+
   it('can be set up by two copies starting together, and refuses a newer format', async () => {
     const raw = async (sql: string[]) => { const s = await openStore(k.id, k.options, dir); await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { for (const x of sql) await q(x); }); await s.close(); };
-    await raw(['pb_parts', 'pb_projects', 'pb_allocations', 'pb_movements', 'pb_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
+    await raw(['pb_parts', 'pb_projects', 'pb_allocations', 'pb_reservations', 'pb_movements', 'pb_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
     const both = [await openStore(k.id, k.options, dir), await openStore(k.id, k.options, dir)];
     opened.push(...both);
     await Promise.all(both.map((s) => s.init()));
@@ -188,7 +203,7 @@ describe.each(KINDS)('$name', (k) => {
     expect((await both[1]!.tx((t) => t.listParts())).length).toBe(1);
     await raw(['UPDATE pb_meta SET version = 99']);
     await expect(open(k)).rejects.toThrow(/newer putback/);
-    await raw(['UPDATE pb_meta SET version = 1']);
+    await raw(['UPDATE pb_meta SET version = 2']);
   });
 });
 

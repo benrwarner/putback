@@ -84,6 +84,9 @@ export const api = {
   putModel: (id: string, format: string, file: Blob) => call<PartView>('PUT', `/parts/${id}/model?format=${format}`, file),
   deleteModel: (id: string) => call<unknown>('DELETE', `/parts/${id}/model`),
   findModel: (id: string) => post<{ part: PartView; found: boolean; message: string }>(`/parts/${id}/model/find`),
+  /** quantity is the new total held for the project; 0 releases it */
+  reserve: (id: string, projectId: string, quantity: number) => post<{ part: PartView }>(`/parts/${id}/reserve`, { projectId, quantity }),
+  startBuild: (projectId: string) => post<{ taken: { part: PartView; quantity: number }[] }>(`/projects/${projectId}/start`),
   projects: async () => (await get<{ projects: ProjectView[] }>('/projects')).projects,
   project: (id: string) => get<ProjectDetail>(`/projects/${id}`),
   createProject: (p: ProjectInput) => post<Project>('/projects', p),

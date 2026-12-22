@@ -4,7 +4,7 @@ import {
   AppError, CATEGORIES,
   type Allocation, type AppEvent, type Category, type Facets, type ModelRef, type Movement, type MovementKind,
   type Part, type PartDetail, type PartInput, type PartPatch, type PartQuery, type PartView, type Project,
-  type ProjectDetail, type ProjectInput, type ProjectView, type Snapshot, type Summary,
+  type ProjectDetail, type ProjectInput, type ProjectView, type Reservation, type Snapshot, type Summary,
 } from './types.js';
 import { matches, type Existing, type Receipt, type Received, type ShipmentLine } from './shipments.js';
 
@@ -28,18 +28,21 @@ export class InventoryService {
   private emit(e: AppEvent) { for (const l of this.listeners) { try { l(e); } catch { /* listeners own their errors */ } } }
 
   /* ---- views ---- */
-  private view(p: Part, allocs: Allocation[]): PartView {
+  private view(p: Part, allocs: Allocation[], holds: Reservation[]): PartView {
     const mine = allocs.filter((a) => a.partId === p.id);
     const inUse = mine.reduce((n, a) => n + a.quantity, 0);
-    const available = p.quantity - inUse;
+    const reserved = holds.reduce((n, r) => (r.partId === p.id ? n + r.quantity : n), 0);
+    const available = p.quantity - inUse - reserved;
     const status = available <= 0 ? 'out' : p.lowAt > 0 && available <= p.lowAt ? 'low' : 'ok';
-    return { ...p, inUse, available, status, projectIds: mine.flatMap((a) => (a.projectId ? [a.projectId] : [])) };
+    return { ...p, inUse, reserved, available, status, projectIds: mine.flatMap((a) => (a.projectId ? [a.projectId] : [])) };
   }
   private async views(t: StoreTx): Promise<PartView[]> {
     const [parts, allocs] = [await t.listParts(), await t.listAllocations()];
     const by = new Map<string, Allocation[]>();
     for (const a of allocs) by.set(a.partId, [...(by.get(a.partId) ?? []), a]);
-    return parts.map((p) => this.view(p, by.get(p.id) ?? []));
+    const held = new Map<string, Reservation[]>();
+    for (const r of await t.listReservations()) held.set(r.partId, [...(held.get(r.partId) ?? []), r]);
+    return parts.map((p) => this.view(p, by.get(p.id) ?? [], held.get(p.id) ?? []));
   }
 
   listParts(query: PartQuery = {}): Promise<PartView[]> {
@@ -75,9 +78,11 @@ export class InventoryService {
     return this.store.tx(async (t) => {
       const p = await this.mustPart(t, id);
       const allocs = await t.listAllocations({ partId: id });
+      const holds = await t.listReservations({ partId: id });
       const names = new Map((await t.listProjects()).map((x) => [x.id, x.name]));
       return {
-        ...this.view(p, allocs),
+        ...this.view(p, allocs, holds),
+        reservedFor: holds.map((r) => ({ projectId: r.projectId, projectName: names.get(r.projectId) ?? null, quantity: r.quantity, actor: r.actor })),
         usedIn: allocs.map((a) => ({ projectId: a.projectId, projectName: a.projectId ? names.get(a.projectId) ?? null : null, quantity: a.quantity })),
         recent: await t.listMovements({ partId: id, limit: 12 }),
       };
@@ -96,7 +101,7 @@ export class InventoryService {
       }).filter((c) => c.types > 0).sort((a, b) => b.units - a.units);
       return {
         partTypes: rows.length, units: sum((p) => p.quantity), available: sum((p) => p.available),
-        inProjects: sum((p) => p.inUse) - onBench, onBench,
+        inProjects: sum((p) => p.inUse) - onBench, onBench, reserved: sum((p) => p.reserved),
         low: rows.filter((p) => p.status === 'low').length, out: rows.filter((p) => p.status === 'out').length,
         projects: projects.length, activeProjects: projects.filter((p) => p.status === 'active').length, byCategory,
       };
@@ -172,7 +177,7 @@ export class InventoryService {
     const part = this.newPart(input), { quantity } = part;
     const m = quantity > 0 ? this.movement('added', part, who, quantity, null) : null;
     await this.store.tx(async (t) => { await t.putPart(part); if (m) await t.addMovement(m); });
-    const v = this.view(part, []);
+    const v = this.view(part, [], []);
     this.emit({ type: 'part.created', part: v });
     if (m) this.emit({ type: 'movement', movement: m, part: v });
     return v;
@@ -186,7 +191,7 @@ export class InventoryService {
     const skipped: Receipt['skipped'] = [], events: AppEvent[] = [], stock: [PartView, PartView][] = [];
     const received = new Map<string, Received>();
     await this.store.tx(async (t) => {
-      const parts = await t.listParts(), allocs = await t.listAllocations();
+      const parts = await t.listParts(), allocs = await t.listAllocations(), holds = await t.listReservations();
       // Only drawers that were here before count as "already here" when a person asked to skip or separate them
       const before = new Set(parts.map((p) => p.id));
       for (const { partId, ...input } of lines) {
@@ -205,10 +210,10 @@ export class InventoryService {
         if (old) parts[parts.indexOf(old)] = part; else parts.push(part);
         const entry = received.get(part.id) ?? { partId: part.id, name: part.name, quantity: 0, created: !old, movementId: null };
         received.set(part.id, { ...entry, quantity: entry.quantity + n, movementId: m?.id ?? entry.movementId });
-        const view = this.view(part, allocs);
+        const view = this.view(part, allocs, holds);
         if (!old) events.push({ type: 'part.created', part: view });
         if (m) events.push({ type: 'movement', movement: m, part: view });
-        if (old) stock.push([this.view(old, allocs), view]);
+        if (old) stock.push([this.view(old, allocs, holds), view]);
       }
     });
     for (const e of events) this.emit(e);
@@ -228,6 +233,8 @@ export class InventoryService {
         const allocs = await t.listAllocations({ partId: r.partId });
         const out = allocs.reduce((n, a) => n + a.quantity, 0);
         if ((last?.id ?? null) !== r.movementId || old.quantity - r.quantity < out) { kept.push({ name: old.name, reason: 'Its stock has changed since.' }); continue; }
+        const holds = await t.listReservations({ partId: r.partId });
+        if (r.created && holds.length) { kept.push({ name: old.name, reason: 'It is reserved for a project.' }); continue; }
         if (r.created) {
           await t.deletePart(old.id);
           orphans.push(...[old.imageKey, old.model?.key].filter((k): k is string => !!k));
@@ -237,8 +244,9 @@ export class InventoryService {
           const m = this.movement('counted', part, who, part.quantity, null, 'Undid a shipment');
           await t.putPart({ ...part, updatedAt: m.at });
           await t.addMovement(m);
-          events.push({ type: 'movement', movement: m, part: this.view(part, allocs) });
-          stock.push([this.view(old, allocs), this.view(part, allocs)]);
+          const now = this.view(part, allocs, await this.trim(t, part, allocs, holds));
+          events.push({ type: 'movement', movement: m, part: now });
+          stock.push([this.view(old, allocs, holds), now]);
         }
         undone++;
       }
@@ -260,8 +268,8 @@ export class InventoryService {
         m = this.movement('moved', part, who, 0, null, `${loc(old)} to ${loc(part)}`);
         await t.addMovement(m);
       }
-      const allocs = await t.listAllocations({ partId: id });
-      return { before: this.view(old, allocs), after: this.view(part, allocs), m };
+      const allocs = await t.listAllocations({ partId: id }), holds = await t.listReservations({ partId: id });
+      return { before: this.view(old, allocs, holds), after: this.view(part, allocs, holds), m };
     });
     this.emit({ type: 'part.updated', part: r.after });
     if (r.m) this.emit({ type: 'movement', movement: r.m, part: r.after });
@@ -276,7 +284,7 @@ export class InventoryService {
       const part: Part = { ...old, ...(f.imageKey !== undefined && { imageKey: f.imageKey }), ...(f.model !== undefined && { model: f.model }), updatedAt: now() };
       await t.putPart(part);
       const orphan = [f.imageKey !== undefined && old.imageKey !== part.imageKey ? old.imageKey : null, f.model !== undefined && old.model?.key !== part.model?.key ? old.model?.key : null].filter((k): k is string => !!k);
-      return { part: this.view(part, await t.listAllocations({ partId: id })), orphan };
+      return { part: this.view(part, await t.listAllocations({ partId: id }), await t.listReservations({ partId: id })), orphan };
     });
     this.emit({ type: 'part.updated', part: r.part });
     return r;
@@ -288,6 +296,8 @@ export class InventoryService {
       const p = await this.mustPart(t, id, true);
       const used = (await t.listAllocations({ partId: id })).reduce((n, a) => n + a.quantity, 0);
       if (used) throw new AppError('conflict', `${used} of these ${used === 1 ? 'is' : 'are'} still out. Put them back or mark them used up first.`);
+      const held = (await t.listReservations({ partId: id })).reduce((n, r) => n + r.quantity, 0);
+      if (held) throw new AppError('conflict', `${held} of these ${held === 1 ? 'is' : 'are'} reserved for a project. Release ${held === 1 ? 'it' : 'them'} first.`);
       await t.deletePart(id);
       return p;
     });
@@ -304,12 +314,14 @@ export class InventoryService {
     const r = await this.store.tx(async (t) => {
       const old = await this.mustPart(t, partId, true);
       const allocs = await t.listAllocations({ partId });
-      const before = this.view(old, allocs);
+      const holds = await t.listReservations({ partId });
+      const before = this.view(old, allocs, holds);
       const { part = old, m } = await fn(t, old, allocs);
       const saved = { ...part, updatedAt: m.at };
       await t.putPart(saved);
       await t.addMovement(m);
-      return { before, after: this.view(saved, await t.listAllocations({ partId })), m };
+      const out = await t.listAllocations({ partId });
+      return { before, after: this.view(saved, out, await this.trim(t, saved, out, await t.listReservations({ partId }))), m };
     });
     this.emit({ type: 'movement', movement: r.m, part: r.after });
     this.stockEvents(r.before, r.after);
@@ -320,12 +332,17 @@ export class InventoryService {
   usePart(partId: string, a: MoveArgs, who: Who) {
     const n = this.whole(a.quantity ?? 1, 'Quantity', 1);
     return this.change(partId, who, async (t, part, allocs) => {
-      const avail = this.view(part, allocs).available;
-      if (n > avail) throw new AppError('not_enough', avail > 0 ? `Only ${avail} of ${part.name} ${avail === 1 ? 'is' : 'are'} available, not ${n}.` : `No ${part.name} available.`, { available: avail, requested: n });
+      const holds = await t.listReservations({ partId });
       const project = a.projectId ? await this.mustProject(t, a.projectId) : null;
+      // A project may take what was reserved for it; nobody else may
+      const own = project ? holds.find((r) => r.projectId === project.id) : undefined;
+      const avail = this.view(part, allocs, holds).available + (own?.quantity ?? 0);
+      const elsewhere = holds.reduce((s, r) => s + r.quantity, 0) - (own?.quantity ?? 0);
+      if (n > avail) throw new AppError('not_enough', `${avail > 0 ? `Only ${avail} of ${part.name} ${avail === 1 ? 'is' : 'are'} available, not ${n}.` : `No ${part.name} available.`}${elsewhere ? ` ${elsewhere} more ${elsewhere === 1 ? 'is' : 'are'} reserved for ${own ? 'other projects' : 'a project'}.` : ''}`, { available: avail, requested: n });
       const cur = allocs.find((x) => x.projectId === (project?.id ?? null));
       const m = this.movement('used', part, who, n, project, a.note);
       await t.putAllocation({ id: cur?.id ?? randomUUID(), partId, projectId: project?.id ?? null, quantity: (cur?.quantity ?? 0) + n, updatedAt: m.at });
+      if (own) { if (n >= own.quantity) await t.deleteReservation(own.id); else await t.putReservation({ ...own, quantity: own.quantity - n, updatedAt: m.at }); }
       return { m };
     });
   }
@@ -373,7 +390,8 @@ export class InventoryService {
         await this.reduce(t, al, n, part);
         project = al.projectId ? await t.getProject(al.projectId) : null;
       } else {
-        const avail = this.view(part, allocs).available;
+        // Gone is gone, even if a plan had claimed it: change() then trims the reservations
+        const avail = part.quantity - this.view(part, allocs, []).inUse;
         if (n > avail) throw new AppError('not_enough', `Only ${avail} of ${part.name} ${avail === 1 ? 'is' : 'are'} in the drawer, not ${n}.`, { available: avail, requested: n });
       }
       return { part: { ...part, quantity: part.quantity - n }, m: this.movement('consumed', part, who, n, project, a.note) };
@@ -384,19 +402,105 @@ export class InventoryService {
   count(partId: string, a: { inDrawer: number; note?: string }, who: Who) {
     const n = this.whole(a.inDrawer, 'The count', 0);
     return this.change(partId, who, async (_t, part, allocs) => {
-      const quantity = n + this.view(part, allocs).inUse;
+      const quantity = n + this.view(part, allocs, []).inUse;
       return { part: { ...part, quantity }, m: this.movement('counted', part, who, quantity, null, a.note) };
     });
+  }
+
+  /* ---- reservations ---- */
+  /** Never leave more reserved than the drawer holds. The newest claims give way first. Returns what is still held. */
+  private async trim(t: StoreTx, part: Part, allocs: Allocation[], holds: Reservation[]): Promise<Reservation[]> {
+    let over = holds.reduce((n, r) => n + r.quantity, 0) - (part.quantity - this.view(part, allocs, []).inUse);
+    if (over <= 0) return holds;
+    const left = new Map(holds.map((r) => [r.id, r]));
+    for (const r of [...holds].reverse()) {
+      if (over <= 0) break;
+      const cut = Math.min(over, r.quantity);
+      over -= cut;
+      if (cut === r.quantity) { await t.deleteReservation(r.id); left.delete(r.id); }
+      else { const next = { ...r, quantity: r.quantity - cut }; await t.putReservation(next); left.set(r.id, next); }
+    }
+    return [...left.values()];
+  }
+
+  /**
+   * Hold units for a project without taking them out of the drawer. `quantity` is the new total held for that
+   * project, so asking twice is harmless; 0 releases it.
+   */
+  async reserve(partId: string, a: { projectId: string; quantity: number }, who: Who): Promise<{ part: PartView; project: Project; quantity: number; previous: number }> {
+    const n = this.whole(a.quantity, 'Quantity', 0);
+    const r = await this.store.tx(async (t) => {
+      const part = await this.mustPart(t, partId, true);
+      const project = await this.mustProject(t, a.projectId);
+      const allocs = await t.listAllocations({ partId }), holds = await t.listReservations({ partId });
+      const own = holds.find((x) => x.projectId === project.id);
+      const before = this.view(part, allocs, holds), previous = own?.quantity ?? 0;
+      if (n > previous) {
+        if (project.status === 'done') throw new AppError('conflict', `${project.name} is finished. Reopen it to reserve parts for it.`);
+        const free = before.available + previous;
+        if (n > free) throw new AppError('not_enough', free > 0 ? `Only ${free} of ${part.name} ${free === 1 ? 'is' : 'are'} free to reserve, not ${n}.` : `No ${part.name} is free to reserve.`, { available: free, requested: n });
+      }
+      if (n !== previous) {
+        if (n === 0) await t.deleteReservation(own!.id);
+        else await t.putReservation({ id: own?.id ?? randomUUID(), partId, projectId: project.id, quantity: n, actor: text(who.actor, 60) || 'You', updatedAt: now() });
+      }
+      return { before, after: this.view(part, allocs, await t.listReservations({ partId })), project, previous };
+    });
+    if (r.previous !== n) {
+      this.emit({ type: 'part.updated', part: r.after });
+      this.emit({ type: 'project.updated', project: r.project });
+      this.stockEvents(r.before, r.after);
+    }
+    return { part: r.after, project: r.project, quantity: n, previous: r.previous };
+  }
+
+  /** Building starts: everything reserved for the project comes out of the drawers, and a planned project goes active. */
+  async startBuild(projectId: string, who: Who): Promise<{ project: Project; taken: { part: PartView; quantity: number }[] }> {
+    const r = await this.store.tx(async (t) => {
+      const old = await this.mustProject(t, projectId);
+      const holds = await t.listReservations({ projectId });
+      if (!holds.length) throw new AppError('conflict', `Nothing is reserved for ${old.name}.`);
+      const moved: { part: PartView; movement: Movement; quantity: number }[] = [];
+      for (const h of holds) {
+        const part = await this.mustPart(t, h.partId, true);
+        const allocs = await t.listAllocations({ partId: h.partId });
+        const cur = allocs.find((x) => x.projectId === projectId);
+        const m = this.movement('used', part, who, h.quantity, old);
+        await t.putAllocation({ id: cur?.id ?? randomUUID(), partId: part.id, projectId, quantity: (cur?.quantity ?? 0) + h.quantity, updatedAt: m.at });
+        await t.deleteReservation(h.id);
+        const saved = { ...part, updatedAt: m.at };
+        await t.putPart(saved);
+        await t.addMovement(m);
+        moved.push({ part: this.view(saved, await t.listAllocations({ partId: part.id }), await t.listReservations({ partId: part.id })), movement: m, quantity: h.quantity });
+      }
+      const project: Project = old.status === 'active' ? old : { ...old, status: 'active', updatedAt: now() };
+      if (project !== old) await t.putProject(project);
+      return { project, moved };
+    });
+    for (const x of r.moved) this.emit({ type: 'movement', movement: x.movement, part: x.part });
+    this.emit({ type: 'project.updated', project: r.project });
+    return { project: r.project, taken: r.moved.map(({ part, quantity }) => ({ part, quantity })) };
+  }
+
+  /** Drops every reservation a project holds, inside the caller's transaction. Returns the parts that are free again. */
+  private async releaseAll(t: StoreTx, projectId: string): Promise<PartView[]> {
+    const freed: PartView[] = [];
+    for (const h of await t.listReservations({ projectId })) {
+      await t.deleteReservation(h.id);
+      const part = await t.getPart(h.partId);
+      if (part) freed.push(this.view(part, await t.listAllocations({ partId: part.id }), await t.listReservations({ partId: part.id })));
+    }
+    return freed;
   }
 
   /* ---- projects ---- */
   listProjects(): Promise<ProjectView[]> {
     return this.store.tx(async (t) => {
-      const allocs = await t.listAllocations();
+      const allocs = await t.listAllocations(), holds = await t.listReservations();
       const order = { active: 0, planned: 1, done: 2 };
       return (await t.listProjects()).map((p) => {
-        const mine = allocs.filter((a) => a.projectId === p.id);
-        return { ...p, partCount: mine.length, unitCount: mine.reduce((n, a) => n + a.quantity, 0), holds: mine.map((a) => ({ partId: a.partId, quantity: a.quantity })) };
+        const mine = allocs.filter((a) => a.projectId === p.id), held = holds.filter((r) => r.projectId === p.id);
+        return { ...p, partCount: mine.length, unitCount: mine.reduce((n, a) => n + a.quantity, 0), reservedCount: held.reduce((n, r) => n + r.quantity, 0), holds: mine.map((a) => ({ partId: a.partId, quantity: a.quantity })), reserved: held.map((r) => ({ partId: r.partId, quantity: r.quantity })) };
       }).sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
     }, { readonly: true });
   }
@@ -406,7 +510,9 @@ export class InventoryService {
       const rows = new Map((await this.views(t)).map((v) => [v.id, v]));
       const mine = await t.listAllocations({ projectId: id });
       const parts = mine.flatMap((a) => { const part = rows.get(a.partId); return part ? [{ part, quantity: a.quantity }] : []; }).sort((a, b) => a.part.name.localeCompare(b.part.name));
-      return { ...p, partCount: parts.length, unitCount: parts.reduce((n, x) => n + x.quantity, 0), holds: mine.map((a) => ({ partId: a.partId, quantity: a.quantity })), parts, recent: await t.listMovements({ projectId: id, limit: 12 }) };
+      const held = await t.listReservations({ projectId: id });
+      const reservedParts = held.flatMap((r) => { const part = rows.get(r.partId); return part ? [{ part, quantity: r.quantity, actor: r.actor }] : []; }).sort((a, b) => a.part.name.localeCompare(b.part.name));
+      return { ...p, partCount: parts.length, unitCount: parts.reduce((n, x) => n + x.quantity, 0), reservedCount: held.reduce((n, r) => n + r.quantity, 0), holds: mine.map((a) => ({ partId: a.partId, quantity: a.quantity })), reserved: held.map((r) => ({ partId: r.partId, quantity: r.quantity })), parts, reservedParts, recent: await t.listMovements({ projectId: id, limit: 12 }) };
     }, { readonly: true });
   }
   private async uniqueName(t: StoreTx, name: string, except?: string) {
@@ -423,15 +529,17 @@ export class InventoryService {
   }
   private projectStatus(s: string) { if (!['planned', 'active', 'done'].includes(s)) throw new AppError('invalid', 'Project status must be planned, active or done.'); return s as Project['status']; }
   async updateProject(id: string, i: Partial<ProjectInput>): Promise<Project> {
-    const p = await this.store.tx(async (t) => {
+    const { p, freed } = await this.store.tx(async (t) => {
       const old = await this.mustProject(t, id);
       const p: Project = { ...old, updatedAt: now() };
       if (i.name !== undefined) { p.name = text(i.name, 80); if (!p.name) throw new AppError('invalid', 'Give the project a name.'); await this.uniqueName(t, p.name, id); }
       if (i.description !== undefined) p.description = text(i.description, 2000);
       if (i.status !== undefined) p.status = this.projectStatus(i.status);
       await t.putProject(p);
-      return p;
+      // A finished project has no plans left to hold parts for
+      return { p, freed: p.status === 'done' ? await this.releaseAll(t, id) : [] };
     });
+    for (const part of freed) this.emit({ type: 'part.updated', part });
     this.emit({ type: 'project.updated', project: p });
     return p;
   }
@@ -440,16 +548,19 @@ export class InventoryService {
     const detail = await this.getProject(id);
     if (detail.parts.length && !o.returnParts) throw new AppError('conflict', `${detail.name} still holds ${detail.unitCount} part${detail.unitCount === 1 ? '' : 's'}. Put them back first, or delete the project and put everything back.`);
     for (const x of detail.parts) await this.returnPart(x.part.id, { projectId: id, quantity: x.quantity, note: 'Project deleted' }, who);
-    await this.store.tx(async (t) => {
+    const freed = await this.store.tx(async (t) => {
       if ((await t.listAllocations({ projectId: id })).length) throw new AppError('conflict', 'A part was added to this project just now. Try again.');
+      const freed = await this.releaseAll(t, id);
       await t.deleteProject(id);
+      return freed;
     });
+    for (const part of freed) this.emit({ type: 'part.updated', part });
     this.emit({ type: 'project.deleted', projectId: id, name: detail.name });
   }
 
   /* ---- backup ---- */
   exportAll(): Promise<Snapshot> {
-    return this.store.tx(async (t) => ({ format: 'putback' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse() }), { readonly: true });
+    return this.store.tx(async (t) => ({ format: 'putback' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), reservations: await t.listReservations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse() }), { readonly: true });
   }
   /** Replaces everything. */
   async restore(s: Snapshot) {
@@ -465,6 +576,7 @@ export async function writeSnapshot(store: Store, s: Snapshot) {
     for (const p of s.projects) await t.putProject(p);
     for (const p of s.parts) await t.putPart(p);
     for (const a of s.allocations) await t.putAllocation(a);
+    for (const r of s.reservations ?? []) await t.putReservation(r);
     for (const m of s.movements) await t.addMovement(m);
   });
 }

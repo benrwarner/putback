@@ -23,10 +23,11 @@ export function PartPanel({ id }: { id: string }) {
     <Sheet side className={`is-${p.status}`} title={<span title={p.name}>{p.name}</span>} onClose={close}>
       <Look p={p} />
       <div className="have">
-        <span className="have-n"><b>{num(p.available)}</b> <span>available of {num(p.quantity)}{statusWord(p) && <i className={`state is-${p.status}`}>{p.status === 'low' ? 'running low' : 'out'}</i>}</span></span>
+        <span className="have-n"><b>{num(p.available)}</b> <span>available of {num(p.quantity)}{p.reserved > 0 && `, ${num(p.reserved)} reserved`}{statusWord(p) && <i className={`state is-${p.status}`}>{p.status === 'low' ? 'running low' : 'out'}</i>}</span></span>
         <span className="have-place">{place(p)}</span>
       </div>
       <Actions key={p.id} p={p} />
+      <Reserved p={p} />
       {p.usedIn.length > 0 && <section className="block"><h3>Where it is in use</h3><ul className="uses">{p.usedIn.map((u) => (
         <li key={u.projectId ?? 'bench'}>{u.projectId ? <a href={at(`/projects/${u.projectId}`)} onClick={(e) => { e.preventDefault(); go(`/projects/${u.projectId}`); }}>{u.projectName ?? 'A deleted project'}</a> : <span>On the bench</span>}<b>{num(u.quantity)}</b></li>
       ))}</ul></section>}
@@ -87,8 +88,11 @@ function Actions({ p }: { p: PartDetail }) {
   const open = projects.filter((x) => x.status !== 'done');
   const target = where === 'new' || where === BENCH || projects.some((x) => x.id === where) ? where : BENCH;
   const outAt = p.usedIn.find((u) => (u.projectId ?? BENCH) === from) ?? p.usedIn[0];
-  const start = (m: Mode) => { setMode(mode === m ? null : m); setN(m === 'count' ? p.available : m === 'return' ? p.usedIn[0]?.quantity ?? 1 : 1); setFrom(p.usedIn[0] ? p.usedIn[0].projectId ?? BENCH : null); };
-  const max = mode === 'use' || mode === 'consume' ? p.available : mode === 'return' ? outAt?.quantity ?? 1 : undefined;
+  const start = (m: Mode) => { setMode(mode === m ? null : m); setN(m === 'count' ? p.available + p.reserved : m === 'return' ? p.usedIn[0]?.quantity ?? 1 : 1); setFrom(p.usedIn[0] ? p.usedIn[0].projectId ?? BENCH : null); };
+  // A project may take what is reserved for it on top of what is free; what is gone can have been anything in the drawer
+  const own = p.reservedFor.find((r) => r.projectId === target)?.quantity ?? 0;
+  const drawer = p.available + p.reserved;
+  const max = mode === 'use' ? p.available + own : mode === 'consume' ? drawer : mode === 'return' ? outAt?.quantity ?? 1 : undefined;
 
   const go = async () => {
     setBusy(true);
@@ -110,9 +114,9 @@ function Actions({ p }: { p: PartDetail }) {
   const tab = (m: NonNullable<Mode>, label: string, cls = '', off = false) => <button type="button" className={`btn ${cls}`} aria-expanded={mode === m} disabled={off} onClick={() => start(m)}>{label}</button>;
   return (
     <div className="actions">
-      <div className="acts-main">{tab('use', 'Use', 'btn-main btn-big', p.available < 1)}{tab('return', 'Put back', 'btn-big', p.inUse < 1)}</div>
+      <div className="acts-main">{tab('use', 'Use', 'btn-main btn-big', p.available + p.reserved < 1)}{tab('return', 'Put back', 'btn-big', p.inUse < 1)}</div>
       {(mode === 'use' || mode === 'return') && form()}
-      <div className="acts-more">{tab('restock', 'Restock')}{tab('consume', 'Used up', '', p.available < 1)}{tab('count', 'Count')}</div>
+      <div className="acts-more">{tab('restock', 'Restock')}{tab('consume', 'Used up', '', p.available + p.reserved < 1)}{tab('count', 'Count')}</div>
       {mode && mode !== 'use' && mode !== 'return' && form()}
     </div>
   );
@@ -125,13 +129,34 @@ function Actions({ p }: { p: PartDetail }) {
         {mode === 'return' && p.usedIn.length === 1 && <p className="act-note">From {outAt?.projectId ? outAt.projectName : 'the bench'}</p>}
         {mode === 'consume' && <p className="act-note">Gone from the drawer for good: soldered in, broken or lost.</p>}
         {mode === 'count' && <p className="act-note">How many are really in the drawer?</p>}
+        {mode === 'use' && max === 0 && <p className="act-note">All {num(p.reserved)} in the drawer are reserved. Pick that project, or release them below.</p>}
         <div className="act-go">
           <Stepper label={mode === 'count' ? 'In the drawer' : 'How many'} value={max ? Math.min(n, max) : n} min={mode === 'count' ? 0 : 1} {...(max && { max })} onChange={setN} />
-          <Busy on={busy} className="btn btn-main" disabled={mode === 'use' && target === 'new' && !fresh.trim()} onClick={go}>{word[mode!]}</Busy>
+          <Busy on={busy} className="btn btn-main" disabled={(mode === 'use' && target === 'new' && !fresh.trim()) || max === 0} onClick={go}>{word[mode!]}</Busy>
         </div>
       </div>
     );
   }
+}
+
+function Reserved({ p }: { p: PartDetail }) {
+  const { toast, reload, upsert } = useData();
+  const [busy, setBusy] = useState('');
+  if (!p.reservedFor.length) return null;
+  const release = async (projectId: string, n: number, name: string) => {
+    setBusy(projectId);
+    try { upsert((await api.reserve(p.id, projectId, 0)).part); await reload(); toast(`Released ${num(n)} ${p.name} from ${name}`); } catch (e) { toast(message(e), { tone: 'error' }); }
+    setBusy('');
+  };
+  return (
+    <section className="block"><h3>Reserved, still in the drawer</h3><ul className="uses">{p.reservedFor.map((r) => (
+      <li key={r.projectId} className="held-for">
+        <a href={at(`/projects/${r.projectId}`)} onClick={(e) => { e.preventDefault(); go(`/projects/${r.projectId}`); }}>{r.projectName ?? 'A deleted project'}<small>by {r.actor}</small></a>
+        <b>{num(r.quantity)}</b>
+        <Busy on={busy === r.projectId} className="btn btn-quiet" onClick={() => release(r.projectId, r.quantity, r.projectName ?? 'the project')}>Release</Busy>
+      </li>
+    ))}</ul></section>
+  );
 }
 
 function Facts({ p }: { p: PartDetail }) {

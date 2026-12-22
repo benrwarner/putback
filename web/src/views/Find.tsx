@@ -116,7 +116,8 @@ export function Find() {
 function ResultRow({ p, h, on, projects }: { p: PartView; h: number; on: boolean; projects: { id: string; name: string }[] }) {
   const word = statusWord(p);
   const where = p.projectIds.map((id) => projects.find((x) => x.id === id)?.name).filter(Boolean);
-  const use = p.inUse ? `${short(p.inUse)} ${where.length === 1 ? `in ${where[0]}` : where.length ? `in ${where.length} projects` : 'on the bench'}` : '';
+  const out = p.inUse ? `${short(p.inUse)} ${where.length === 1 ? `in ${where[0]}` : where.length ? `in ${where.length} projects` : 'on the bench'}` : '';
+  const use = [out, p.reserved ? `${short(p.reserved)} reserved` : ''].filter(Boolean).join(', ');
   return (
     <li id={`r-${p.id}`} role="option" aria-selected={on} className={`tr is-${p.status}`} style={{ height: h }} onClick={() => openPart(p.id)}>
       <span className="c-name"><Pic part={p} /><span><strong data-clamp>{p.name}</strong><small className="only-small" data-clamp>{place(p)}</small><small className="only-wide" data-clamp>{[p.package, p.manufacturer].filter(Boolean).join(', ')}</small></span></span>

@@ -3,7 +3,7 @@ import type { PartPatch, PartView } from '../core/types.js';
 import { matchesWords, nearest, tokens } from './match.js';
 import { NeedsAnswer, resolvePart, resolveProject, searchablePart } from './resolve.js';
 import type { Tools } from './server.js';
-import { categoryIn, count, line, list, message, moveLine, moveOut, partDetailOut, partOut, places, toMove, toPart, toPartDetail, toUsedIn, usedInOut, where } from './shapes.js';
+import { categoryIn, count, line, list, message, moveLine, moveOut, partDetailOut, partOut, places, toMove, toPart, toPartDetail, toReservedFor, toUsedIn, usedInOut, where } from './shapes.js';
 import { inDrawer, partRef } from './tools-stock.js';
 
 /** People and agents write "shelf 2" where the field wants "2". */
@@ -82,6 +82,7 @@ export function partTools(t: Tools) {
     const rows = [
       `${p.name}: ${p.quantity} owned, ${p.available} available${where(p) ? ` in ${where(p)}` : ', no location set'}.${p.status === 'low' ? ' Running low.' : ''}`,
       d.usedIn.length && `In use: ${places(d.usedIn)}.`,
+      p.reserved > 0 && `Reserved, still in the drawer: ${places(toReservedFor(p))}.`,
       [d.value, p.manufacturer, p.partNumber].filter(Boolean).join(', '),
       p.description, p.notes && `Notes: ${p.notes}`, p.datasheetUrl && `Datasheet: ${p.datasheetUrl}`,
       p.recent.length > 0 && `Recent:\n${p.recent.slice(0, 5).map(moveLine).join('\n')}`,
@@ -132,10 +133,10 @@ export function partTools(t: Tools) {
 
   server.registerTool('inventory_summary', {
     title: 'Inventory summary',
-    description: 'The big picture: how many parts are owned, available, in projects and on the bench, and what is running low or out. For "how is my stock?" or "what should I order?".',
+    description: 'The big picture: how many parts are owned, available, in projects and on the bench, what is reserved for plans, and what is running low or out. For "how is my stock?" or "what should I order?".',
     inputSchema: z.strictObject({}),
     outputSchema: z.object({
-      message, partTypes: z.number().describe('Different parts'), units: z.number().describe('Units owned'), available: z.number(), inProjects: z.number(), onBench: z.number(),
+      message, partTypes: z.number().describe('Different parts'), units: z.number().describe('Units owned'), available: z.number().describe('In drawers and not reserved'), inProjects: z.number(), onBench: z.number(), reserved: z.number(),
       low: z.number(), out: z.number(), activeProjects: z.number(),
       byCategory: z.array(z.object({ category: z.string(), types: z.number(), units: z.number(), available: z.number() })),
       toBuy: z.array(partOut).describe('Parts that are out or running low, at most 10'),
@@ -146,7 +147,7 @@ export function partTools(t: Tools) {
     const short = (await service.listParts({ sort: 'available' })).filter((p) => p.status !== 'ok').slice(0, 10);
     const n = (v: number) => v.toLocaleString('en');
     const stock = s.low || s.out ? `${[s.out && `${s.out} out`, s.low && `${s.low} running low`].filter(Boolean).join(', ')}:\n${short.map((p) => line(p)).join('\n')}` : 'Nothing is running low.';
-    return { message: `${count(s.partTypes, 'kind')} of part, ${count(s.units, 'unit')} owned: ${n(s.available)} available, ${n(s.inProjects)} in projects, ${n(s.onBench)} on the bench. ${count(s.activeProjects, 'active project')}.\n${stock}`, ...s, toBuy: short.map(toPart) };
+    return { message: `${count(s.partTypes, 'kind')} of part, ${count(s.units, 'unit')} owned: ${n(s.available)} available, ${n(s.inProjects)} in projects, ${n(s.onBench)} on the bench${s.reserved ? `, ${n(s.reserved)} reserved` : ''}. ${count(s.activeProjects, 'active project')}.\n${stock}`, ...s, toBuy: short.map(toPart) };
   }));
 
   server.registerTool('recent_activity', {

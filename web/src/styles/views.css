@@ -71,6 +71,8 @@ button.th[aria-pressed=true] { color: var(--ink); }
 .tray-parts { flex: 1; min-height: 0; margin: 4px 12px 12px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
 .tray-parts .quiet { align-self: center; }
 .tray-parts .chip { width: var(--chip); height: var(--chip); display: grid; justify-items: center; align-content: center; gap: 3px; background: var(--cabinet); border-radius: 2px; }
+.tray-parts .chip-held { background: transparent; border: 2px dashed var(--use); }
+.held-row.is-reserved .held-n { color: var(--use); }
 .chip .pic { width: 54%; height: auto; aspect-ratio: 1; }
 .chip b { font-size: max(1.05rem, calc(var(--chip) * .2)); line-height: 1; font-weight: 800; font-stretch: 112%; }
 .chip-more { font-weight: 600; font-size: .9rem; background: transparent; border: 1.5px solid var(--line); }

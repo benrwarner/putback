@@ -7,7 +7,7 @@ import { Pic } from './Pic';
 /** One drawer front. You see its contents through it: the fill level is available out of owned. */
 export function Drawer({ part, tag }: { part: PartView; tag: string | null }) {
   const n = short(part.available), word = statusWord(part);
-  const label = `${part.name}, ${part.available} available of ${plural(part.quantity, 'owned', 'owned')}, ${place(part)}${word ? `, ${word === 'low' ? 'running low' : 'out'}` : ''}`;
+  const label = `${part.name}, ${part.available} available of ${plural(part.quantity, 'owned', 'owned')}${part.reserved ? `, ${part.reserved} reserved` : ''}, ${place(part)}${word ? `, ${word === 'low' ? 'running low' : 'out'}` : ''}`;
   const style = { '--level': part.quantity ? Math.max(0, part.available / part.quantity) : 0, '--digits': n.length } as CSSProperties;
   return (
     <button type="button" className={`drawer is-${part.status} ${tag ? 'is-moving' : ''}`} style={style} aria-label={label} title={part.name} data-part={part.id} onClick={() => openPart(part.id)}>
