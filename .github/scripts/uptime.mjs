@@ -71,6 +71,8 @@ async function main(env) {
   const results = await Promise.all(list.map(async (c) => ({ ...c, problem: await probe(c) })));
   for (const r of results) console.log(`${r.problem ? 'DOWN' : 'ok  '} ${r.name}${r.problem ? `: ${r.problem}` : ''}`);
   const down = results.filter((r) => r.problem);
+  // Asked for by hand, to see that the alert arrives. The next ordinary run closes it.
+  if (env.TEST_ALERT === 'true') down.push({ name: 'Test alert (nothing is wrong)', url: env.SITE_URL, problem: 'requested by hand' });
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPOSITORY) {
     process.exitCode = down.length ? 1 : 0;
     return;
