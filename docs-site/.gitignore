@@ -1,0 +1,4 @@
+dist/
+dist-worker/
+node_modules/
+.wrangler/
