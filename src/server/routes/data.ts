@@ -1,9 +1,12 @@
 import type { Hono } from 'hono';
 import type { ImportRow } from '../../core/adapters.js';
 import type { Who } from '../../core/service.js';
+import { AppError } from '../../core/types.js';
 import type { Existing, ShipmentLine } from '../../core/shipments.js';
 import type { AppEnv } from '../app.js';
+import { MAX_ZIP, exportZip, isZip, restoreZip } from '../backup.js';
 import { resolveOptions } from '../config.js';
+import { readCapped } from '../files.js';
 import { message } from '../log.js';
 import type { Runtime } from '../runtime.js';
 import { loadSample } from '../sample.js';
@@ -18,7 +21,13 @@ export function dataRoutes(api: Hono<AppEnv>, rt: Runtime) {
     const { toCsv } = await rt.load('importers');
     return c.body(toCsv(await rt.service.listParts({ sort: 'location' })), 200, { 'Content-Type': 'text/csv; charset=utf-8', ...download('csv') });
   });
+  api.get('/export.zip', async (c) => c.body(await exportZip(rt), 200, { 'Content-Type': 'application/zip', ...download('zip') }));
   api.post('/restore', async (c) => {
+    if (c.req.header('content-type')?.split(';')[0]!.trim().toLowerCase() === 'application/zip') {
+      const data = await readCapped(c.req.raw, MAX_ZIP);
+      if (!isZip(data)) throw new AppError('invalid', 'That file is not a putback backup.');
+      return c.json(await restoreZip(rt, data));
+    }
     const s = checkSnapshot(await readJson(c.req.raw, snapshot, BIG));
     await rt.service.restore(s);
     return c.json({ parts: s.parts.length, projects: s.projects.length });

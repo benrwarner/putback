@@ -99,6 +99,7 @@ Cursor can also read the value from the environment with `${env:NAME}`. People h
 - "I put the servo back."
 - "One of the relays burnt out."
 - "The 50 resistors I ordered arrived."
+- "Here is a photo of my packing slip, put these away." (in an app that can read photos)
 - "There are only 12 left in the LED drawer."
 - "What is in the robot arm?"
 - "Add C25804, 100 of them, shelf 2 bucket 14."
@@ -119,6 +120,7 @@ If a name fits several parts, nothing changes and the agent gets the list so it 
 | `count_part` | Correct what is in the drawer after counting |
 | `move_part` | The drawer has a new shelf or bucket |
 | `add_part` | A part that is new to the inventory |
+| `receive_shipment` | Several things that arrived together. Shows what would change first, then does it |
 | `update_part` | Edit name, values, notes, low-stock level |
 | `lookup_component` | Find a component in supplier catalogs (Part lookup must be on) |
 | `add_component` | Add one from a catalog with its facts filled in (Part lookup must be on) |

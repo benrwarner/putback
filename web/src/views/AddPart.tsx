@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet';
 import { PartIcon } from '../icons/index';
 import { useData } from '../lib/data';
 import { num, plural } from '../lib/labels';
-import { closeSheet, setParams } from '../lib/route';
+import { closeSheet, openReceive, setParams } from '../lib/route';
 import { PartForm, PlaceFields } from './PartForm';
 
 /** One box first. With lookup on, a catalog number, part number or bag label becomes the exact part. */
@@ -23,7 +23,8 @@ export function AddPart({ start }: { start: string }) {
   const close = () => closeSheet('add', 'text');
   const done = (id: string) => setParams({ add: null, text: null, part: id }, { replace: true });
 
-  if (hand) return <PartForm start={text.length <= 120 ? text : ''} onClose={close} onAdded={close} />;
+  const several = <button type="button" className="btn wide" onClick={openReceive}>Receive a whole shipment</button>;
+  if (hand) return <PartForm start={text.length <= 120 ? text : ''} lead={several} onClose={close} onAdded={close} />;
   if (pick) return <Confirm part={pick} quantity={quantity} onBack={() => setPick(null)} onClose={close} onOpen={done} />;
 
   const look = async () => {
@@ -45,6 +46,7 @@ export function AddPart({ start }: { start: string }) {
       <form onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void look(); }}>
         <Text label="Part number, catalog number or name" value={text} onChange={(x) => { setText(x); setFound(null); }} autoFocus className="big-input" spellCheck={false} help="You can also scan the label on an LCSC, DigiKey or Mouser bag." />
       </form>
+      {!found && several}
       {found && found.length > 0 && <ul className="pick-list">{found.map((c) => (
         <li key={`${c.provider}/${c.id}`}><button type="button" onClick={() => setPick(c)}><CatalogPic part={c} /><span><strong data-clamp>{c.name}</strong><small data-clamp>{[c.partNumber, c.manufacturer, c.package].filter(Boolean).join(', ')}</small></span></button></li>
       ))}</ul>}

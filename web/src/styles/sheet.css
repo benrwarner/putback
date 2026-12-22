@@ -88,3 +88,12 @@ dd { font-weight: 600; overflow-wrap: anywhere; }
   dl > div { grid-template-columns: 7rem 1fr; }
 }
 @media (max-height: 800px) { .look .pic { height: 130px; width: 130px; } .look-photo .pic, .look-model { width: 100%; height: 180px; } }
+
+/* receiving a shipment */
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ways .btn { display: flex; align-items: center; justify-content: center; gap: 10px; }
+@media (max-width: 699px) { .ways { grid-template-columns: 1fr; } }
+.shipment li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.shipment li > div { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.shipment li > div span { color: var(--quiet); }
+.shipment .drawer-fields { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

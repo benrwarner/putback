@@ -109,7 +109,7 @@ export function PartForm({ part, start = '', lead, onClose, onDeleted, onAdded }
   const body = (
     <form className="form" id="part-form" onSubmit={(e) => { e.preventDefault(); if (v.name.trim()) void save(); }}>
       {lead}
-      <Text label="Name" value={v.name} onChange={(name) => setV((o) => ({ ...o, name, ...(!kindPicked && { category: guessKind(name) }) }))} maxLength={120} required wide autoFocus={!lead} />
+      <Text label="Name" value={v.name} onChange={(name) => setV((o) => ({ ...o, name, ...(!kindPicked && { category: guessKind(name) }) }))} maxLength={120} required wide autoFocus />
       <Field label="Kind">{(id) => <select id={id} value={v.category} onChange={(e) => { setKindPicked(true); setV((o) => ({ ...o, category: e.target.value as Category, icon: null })); }}>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select>}</Field>
       {!part && <div className="field"><span className="as-label">How many</span><Stepper label="How many" value={quantity} min={0} onChange={setQuantity} /></div>}
       {part && <Field label="Warn when this few are left" help="0 means never warn">{(id) => <input id={id} inputMode="numeric" value={v.lowAt} onChange={(e) => set('lowAt')(Number(e.target.value.replace(/\D/g, '')))} />}</Field>}

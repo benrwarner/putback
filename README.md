@@ -19,7 +19,7 @@
 You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weather station you never finished. putback keeps count of both, and you can update it by telling your agent "I'm grabbing two ESP32s for the weather station".
 
 - **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV.
-- **Made for agents.** 18 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
+- **Made for agents.** 19 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
 - **Knows which project has what.** Parts in a project still count as yours. When a build is done, tell your agent and it puts each part back in its own drawer.
 - **Look up a part by its number.** LCSC needs no key. DigiKey and Mouser use your free keys. A folder of your own CSV files works offline.
 - **3D models** from EasyEDA and KiCad, or your own STEP and STL files.
@@ -32,7 +32,7 @@ You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weath
 
 ## Status
 
-putback is new: this is version 0.1, and few people have run it. Keep a backup (Settings, Import and backup).
+putback is new: this is version 0.1, and few people have run it. Keep a backup (Settings, Import and backup); it includes your photos and 3D files.
 
 **How it was made.** [Ben Warner](https://github.com/benrwarner) set the idea and the requirements. The code, tests and docs were written by AI agents (Claude), and a separate agent tried to break the result before release. It has 553 automated tests, including thousands of concurrent stock changes and killing the server mid-write.
 
@@ -118,6 +118,8 @@ Choose Add part and type or scan the number.
 | Your own library folder | nothing | whatever you put in it |
 
 Labels on LCSC, DigiKey and Mouser bags can be scanned with a USB scanner; the quantity is filled in too.
+
+**A whole delivery.** Choose Add part, then Receive a whole shipment. Photograph the bag labels with a phone, open the supplier's order file, or type the numbers. Parts you have get more stock, the rest become new drawers, and one button undoes it. Your agent can do the same from a packing slip.
 
 **Library folder.** Drop `.csv`, `.json` or `.jsonl` files into `data/library`. Columns: `id`, `part_number`, `name`, `category`, `manufacturer`, `package`, `description`, `datasheet_url`, `image_url`, `url`, `lcsc_id`, `price`, `currency`, `specs` (`Voltage=50 V; Tolerance=1%`). Any other column becomes an extra field. Settings can also download the JLCPCB list of common parts.
 

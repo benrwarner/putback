@@ -1,0 +1,70 @@
+/**
+ * The whole inventory in one zip: inventory.json (the same file as the JSON backup), parts.csv for spreadsheets,
+ * and every photo and 3D model under files/. Restoring it anywhere puts the pictures back too.
+ */
+import type { Unzipped, Zippable } from 'fflate';
+import { AppError, type Snapshot } from '../core/types.js';
+import { checkImage, checkModel, modelFormat, typeOf, validKey } from './files.js';
+import type { Runtime } from './runtime.js';
+import { checkSnapshot, parse, snapshot } from './schemas.js';
+
+/** The zip is built and read in memory, so there is a ceiling a small server can survive. */
+export const MAX_ZIP = 512 * 1024 * 1024;
+const MB = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+
+const fileKeys = (s: Snapshot) => [...new Set([...s.parts.flatMap((p) => [p.imageKey, p.model?.key]), ...s.projects.map((p) => p.imageKey)].filter((k): k is string => !!k))];
+
+export async function exportZip(rt: Runtime): Promise<Uint8Array<ArrayBuffer>> {
+  const { zipSync, strToU8 } = await import('fflate');
+  const s = await rt.service.exportAll();
+  const { toCsv } = await rt.load('importers');
+  const zip: Zippable = { 'inventory.json': strToU8(JSON.stringify(s)), 'parts.csv': strToU8(toCsv(await rt.service.listParts({ sort: 'location' }))) };
+  const keys = fileKeys(s);
+  let size = 0;
+  if (keys.length) await rt.withFiles(async (b) => {
+    for (const key of keys) {
+      const f = await b.get(key);
+      if (!f) { rt.log.warn(`Not in the backup, because the file is gone: ${key}`); continue; }
+      if ((size += f.data.length) > MAX_ZIP) throw new AppError('invalid', `The photos and 3D files add up to more than ${MB(MAX_ZIP)}, too much for one backup. Download the inventory alone and copy the file folder by hand.`);
+      // Pictures and models are mostly compressed already
+      zip[`files/${key}`] = [f.data, { level: 0 }];
+    }
+  });
+  return zipSync(zip) as Uint8Array<ArrayBuffer>;
+}
+
+export const isZip = (d: Uint8Array) => d[0] === 0x50 && d[1] === 0x4b && d[2] === 0x03 && d[3] === 0x04;
+
+/** Replaces everything. Every file is checked before anything changes. */
+export async function restoreZip(rt: Runtime, data: Uint8Array) {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const bad = (m: string) => new AppError('invalid', `${m} Nothing was changed.`);
+  let files: Unzipped, size = 0;
+  try {
+    files = unzipSync(data, { filter: (f) => {
+      if (f.name !== 'inventory.json' && !f.name.startsWith('files/')) return false;
+      if ((size += f.originalSize) > MAX_ZIP + 64 * 1024 * 1024) throw bad('That backup unpacks to more than putback can hold at once.');
+      return true;
+    } });
+  } catch (e) { throw e instanceof AppError ? e : bad('That zip file is damaged.'); }
+  if (!files['inventory.json']) throw bad('That zip file is not a putback backup.');
+  let json: unknown;
+  try { json = JSON.parse(strFromU8(files['inventory.json'])); } catch { throw bad('That zip file is damaged.'); }
+  const s = checkSnapshot(parse(snapshot, json));
+
+  const found: [string, Uint8Array][] = [];
+  let missing = 0;
+  for (const key of fileKeys(s)) {
+    const f = files[`files/${key}`];
+    if (!f) { missing++; continue; }
+    if (!validKey(key)) throw bad('That backup holds a file name putback does not use.');
+    if (key.startsWith('models/')) checkModel(f, modelFormat(key.slice(key.lastIndexOf('.') + 1))!);
+    else if (typeOf(key) !== typeOf(`x.${checkImage(f)}`)) throw bad('A picture in that backup does not match its name.');
+    found.push([key, f]);
+  }
+  const old = fileKeys(await rt.service.exportAll());
+  if (found.length) await rt.withFiles(async (b) => { for (const [key, f] of found) await b.put(key, f, typeOf(key)); });
+  await rt.service.restore(s);
+  await rt.removeFiles(old);
+  return { parts: s.parts.length, projects: s.projects.length, files: found.length, missing };
+}

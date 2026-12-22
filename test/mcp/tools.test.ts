@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 
 describe('tool list', () => {
-  const core = ['find_parts', 'get_part', 'use_part', 'return_part', 'restock_part', 'consume_part', 'count_part', 'move_part', 'add_part', 'update_part', 'list_projects', 'get_project', 'create_project', 'update_project', 'inventory_summary', 'recent_activity'];
+  const core = ['find_parts', 'get_part', 'use_part', 'return_part', 'restock_part', 'consume_part', 'count_part', 'move_part', 'add_part', 'update_part', 'list_projects', 'get_project', 'create_project', 'update_project', 'inventory_summary', 'recent_activity', 'receive_shipment'];
   it('has every tool in the contract, described and annotated, and no way to delete', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...core, 'lookup_component', 'add_component'].sort());
@@ -259,5 +259,26 @@ describe('unexpected failures', () => {
     const r = await run('inventory_summary');
     expect(r.isError).toBe(true);
     expect(r.text).not.toContain('hunter2');
+  });
+});
+
+describe('receive_shipment', () => {
+  it('shows the plan first, then adds to what is here and makes the rest new', async () => {
+    const env = await setup();
+    await seed(env.service);
+    const c = await connect(env.deps);
+    const items = [{ part: 'ESP32-DEVKITC-32E', quantity: 3 }, { part: 'C25804', quantity: 100, shelf: '4' }, { part: 'Kapton tape', quantity: 1 }];
+    const ask = async (confirm: boolean) => (await c.callTool({ name: 'receive_shipment', arguments: { items, confirm } })).structuredContent as { message: string; added: boolean; parts: { name: string; owned: number }[] };
+    const before = (await env.service.listParts()).length;
+    const plan = await ask(false);
+    expect(plan).toMatchObject({ added: false, parts: [] });
+    expect(plan.message).toContain('Add 3 to ESP32-WROOM-32 dev board');
+    expect(plan.message).toContain('New part: 1 x Kapton tape');
+    expect(await env.service.listParts()).toHaveLength(before);
+    const done = await ask(true);
+    expect(done.added).toBe(true);
+    expect(done.parts.map((p) => p.owned)).toEqual([8, 100, 1]);
+    expect(await env.service.listParts()).toHaveLength(before + 2);
+    await c.close();
   });
 });

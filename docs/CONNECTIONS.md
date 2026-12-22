@@ -134,7 +134,7 @@ Leave out `authorization` if you have no token. Useful in Grafana: `putback_part
 
 ## Bringing in parts
 
-You see every row before anything is saved.
+You see every row before anything is saved. Parts you already have get the new units added to their stock; you can skip them or keep them separate instead. A part counts as the same when its catalog or part number matches, or failing that its name, and a row that names a shelf or bucket only matches that drawer.
 
 - **CSV**: the first row holds the column names. `Name` and `Quantity` are enough. putback's own export, Homebox exports, KiCad parts lists and orders from LCSC, Mouser and DigiKey are recognized. Up to 8 columns it does not know become extra fields.
 - **Homebox**: with 0.26 or newer create an API key in your profile. Older versions need your email and password. Photos are not copied.

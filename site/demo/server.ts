@@ -62,6 +62,11 @@ async function answer(method: string, url: URL, body: any): Promise<unknown> {
     if (act === 'model' && more === 'find') return { part: await service.getPart(id), found: false, message: 'The demo does not download models, so this is the typical shape.' };
     return notHere('Adding files');
   }
+  if (root === 'shipments') {
+    if (id !== 'undo') return service.receive(body.lines, who, body.existing);
+    const { orphans: _o, ...r } = await service.undoReceive(body.received, who);
+    return r;
+  }
   if (root === 'projects') {
     if (!id) return method === 'POST' ? service.createProject(body as ProjectInput) : { projects: await service.listProjects() };
     return method === 'PATCH' ? service.updateProject(id, body) : method === 'DELETE' ? void await service.deleteProject(id, { returnParts: q.returnParts === 'true' }, who) : service.getProject(id);

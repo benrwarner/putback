@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Snapshot } from '../../../src/core/types';
 import { Busy, Choice, Empty, Field, Link, Text, Toggle } from '../components/Bits';
 import { missing, OptionForm } from '../components/OptionForm';
+import { matches, type Existing } from '../../../src/core/shipments';
 import { api, ApiError, message, type Adapter, type ConnectionConfig, type Features, type ImportRow, type LibraryInfo, type Options, type SetupInfo, type SetupPatch } from '../lib/api';
 import { useData } from '../lib/data';
 import { num, plural } from '../lib/labels';
@@ -314,6 +315,8 @@ function DataTab({ info }: Ctl) {
   const { parts, reload } = useData();
   const { busy, run } = useTry();
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [zip, setZip] = useState<File | null>(null);
+  const [existing, setExisting] = useState<Existing>('restock');
   const [bad, setBad] = useState('');
   const [adapter, setAdapter] = useState('');
   const [options, setOptions] = useState<Options>({});
@@ -321,7 +324,8 @@ function DataTab({ info }: Ctl) {
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const def = info.importers.find((i) => i.id === adapter);
   const isCsv = adapter === 'csv';
-  const reset = () => { setRows(null); setText(null); setOptions({}); };
+  const known = rows ? rows.filter((r) => matches(parts, r).length).length : 0;
+  const reset = () => { setExisting('restock'); setRows(null); setText(null); setOptions({}); };
   return <>
     <section className="set">
       <h2>Import parts</h2>
@@ -334,22 +338,30 @@ function DataTab({ info }: Ctl) {
       {rows && <>
         <p>{rows.length ? `${plural(rows.length, 'part')} found. The first ones:` : 'No parts found there.'}</p>
         <ul className="preview">{rows.slice(0, 8).map((r, i) => <li key={i}><strong>{r.name}</strong><span>{num(r.quantity)}</span><span>{[r.shelf && `Shelf ${r.shelf}`, r.bucket && `bucket ${r.bucket}`].filter(Boolean).join(', ')}</span></li>)}</ul>
-        <div className="row">{rows.length > 0 && <Busy on={busy} className="btn btn-main" onClick={() => run(async () => { await api.importRows(rows); await reload(); setAdapter(''); reset(); }, `Added ${plural(rows.length, 'part')}`)}>Add {plural(rows.length, 'part')}</Busy>}<button type="button" className="btn btn-quiet" onClick={reset}>Cancel</button></div>
+        {known > 0 && <>
+          <p className="note">You already have {num(known)} of these. What should happen to them?</p>
+          <Choice<Existing> label="Parts you already have" value={existing} onChange={setExisting} options={[{ value: 'restock', label: 'Add to their stock' }, { value: 'skip', label: 'Skip them' }, { value: 'separate', label: 'Keep separate' }]} />
+        </>}
+        <div className="row">{rows.length > 0 && <Busy on={busy} className="btn btn-main" onClick={() => run(async () => { await api.importRows(rows, existing); await reload(); setAdapter(''); reset(); }, 'Imported')}>Import {plural(rows.length, 'row')}</Busy>}<button type="button" className="btn btn-quiet" onClick={reset}>Cancel</button></div>
       </>}
     </section>
     <section className="set">
       <h2>Backup</h2>
-      <p>The backup file holds every part, project and movement. Photos and 3D files are not in it.</p>
-      <div className="row"><a className="btn" href="/api/v1/export.json" download>Download backup</a><a className="btn btn-quiet" href="/api/v1/export.csv" download>Download as CSV</a></div>
+      <p>The backup holds every part, project and movement, with the photos and 3D files.</p>
+      <div className="row"><a className="btn" href="/api/v1/export.zip" download>Download backup</a><a className="btn btn-quiet" href="/api/v1/export.json" download>Without pictures</a><a className="btn btn-quiet" href="/api/v1/export.csv" download>Spreadsheet (CSV)</a></div>
     </section>
     <section className="set">
       <h2>Restore</h2>
-      <Field label="Backup file">{(id) => <input id={id} type="file" accept=".json,application/json" onChange={async (e) => {
-        setBad(''); setSnap(null);
+      <Field label="Backup file">{(id) => <input id={id} type="file" accept=".zip,.json,application/zip,application/json" onChange={async (e) => {
+        setBad(''); setSnap(null); setZip(null);
+        const picked = e.target.files?.[0];
+        if (!picked) return;
+        if (/\.zip$/i.test(picked.name)) { setZip(picked); return; }
         try { const s = JSON.parse(await e.target.files![0]!.text()) as Snapshot; if (s.format !== 'putback') throw 0; setSnap(s); } catch { setBad('That file is not a putback backup. Choose a file made with Download backup.'); }
       }} />}</Field>
       {bad && <p className="error" role="alert">{bad}</p>}
       {snap && <><p>This replaces the {plural(parts.length, 'part')} here now with {plural(snap.parts.length, 'part')} from {new Date(snap.exportedAt).toLocaleString()}. It can’t be undone.</p><div className="row"><Busy on={busy} className="btn btn-danger" onClick={() => run(async () => { await api.restore(snap); setSnap(null); await reload(); }, 'Restored the backup')}>Replace everything</Busy><button type="button" className="btn btn-quiet" onClick={() => setSnap(null)}>Cancel</button></div></>}
+    {zip && <><p>This replaces the {plural(parts.length, 'part')} here now with what is in {zip.name}. It can’t be undone.</p><div className="row"><Busy on={busy} className="btn btn-danger" onClick={() => run(async () => { await api.restoreZip(zip); setZip(null); await reload(); }, 'Restored the backup')}>Replace everything</Busy><button type="button" className="btn btn-quiet" onClick={() => setZip(null)}>Cancel</button></div></>}
     </section>
   </>;
 }
