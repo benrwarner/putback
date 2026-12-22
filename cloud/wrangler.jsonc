@@ -19,7 +19,7 @@
     "test": {
       "name": "putback-cloud-test",
       "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
-      "d1_databases": [{ "binding": "DB", "database_name": "putback-cloud-test", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../billing/migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "putback-cloud-test", "database_id": "41fb8a83-f8ea-4487-9d0b-43c3e1677ed0", "migrations_dir": "../billing/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
       "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
       "vars": { "FILE_LIMIT_MB": "1024" }
