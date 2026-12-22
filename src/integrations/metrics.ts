@@ -19,7 +19,8 @@ export function renderMetrics(s: Summary, parts: PartView[]): string {
   };
   gauge('part_types', 'Different parts in the inventory', [[{}, s.partTypes]]);
   gauge('parts_owned', 'Units owned, wherever they are', [[{}, s.units]]);
-  gauge('parts_available', 'Units in their drawer', [[{}, s.available]]);
+  gauge('parts_available', 'Units in their drawer and not reserved', [[{}, s.available]]);
+  gauge('parts_reserved', 'Units in their drawer, held for a project', [[{}, s.reserved]]);
   gauge('parts_in_projects', 'Units used in projects', [[{}, s.inProjects]]);
   gauge('parts_on_bench', 'Units taken without a project', [[{}, s.onBench]]);
   gauge('parts_low', 'Different parts running low', [[{}, s.low]]);

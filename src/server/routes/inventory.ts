@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../app.js';
 import type { Runtime } from '../runtime.js';
-import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, shipment, shipmentUndo, tidy } from '../schemas.js';
+import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, reservation, shipment, shipmentUndo, tidy } from '../schemas.js';
 
 export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'removeFiles'>) {
   const s = rt.service;
@@ -22,6 +22,10 @@ export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' |
   const moves = { use: s.usePart, return: s.returnPart, restock: s.restock, consume: s.consume };
   for (const [name, fn] of Object.entries(moves)) api.post(`/parts/:id/${name}`, async (c) => c.json(await fn.call(s, c.req.param('id')!, tidy(await readJson(c.req.raw, move)), c.get('who'))));
   api.post('/parts/:id/count', async (c) => c.json(await s.count(c.req.param('id'), tidy(await readJson(c.req.raw, count)), c.get('who'))));
+
+  // quantity is the new total held for that project; 0 releases it
+  api.post('/parts/:id/reserve', async (c) => { const b = await readJson(c.req.raw, reservation); return c.json(await s.reserve(c.req.param('id'), b, c.get('who'))); });
+  api.post('/projects/:id/start', async (c) => c.json(await s.startBuild(c.req.param('id'), c.get('who'))));
 
   api.post('/shipments', async (c) => {
     const b = await readJson(c.req.raw, shipment);

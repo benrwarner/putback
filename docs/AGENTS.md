@@ -104,6 +104,8 @@ Cursor can also read the value from the environment with `${env:NAME}`. People h
 - "What is in the robot arm?"
 - "Add C25804, 100 of them, shelf 2 bucket 14."
 - "What should I order?"
+- "Help me plan a plant waterer, and hold the parts we pick."
+- "I'm starting on the plant waterer."
 
 If a name fits several parts, nothing changes and the agent gets the list so it can ask you.
 
@@ -128,6 +130,9 @@ If a name fits several parts, nothing changes and the agent gets the list so it 
 | `create_project`, `update_project` | Make, rename or finish a project |
 | `inventory_summary` | Totals, and what is low or out |
 | `recent_activity` | What moved and who did it |
+| `reserve_parts` | Hold parts for a project while you plan it. They stay in the drawer |
+| `release_parts` | Give reserved parts back to the free stock |
+| `start_build` | Take everything reserved for a project out of the drawers |
 
 There is no tool for deleting. That stays in the web page.
 

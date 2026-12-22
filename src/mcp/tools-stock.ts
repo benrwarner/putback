@@ -3,7 +3,7 @@ import type { PartDetail, PartView } from '../core/types.js';
 import { NeedsAnswer, resolvePart, resolveProject } from './resolve.js';
 import type { Tools } from './server.js';
 import { matchesWords } from './match.js';
-import { message, moveOut, partOut, places, stockLeft, toMove, toPart, toUsedIn, where } from './shapes.js';
+import { message, moveOut, partOut, places, stockLeft, toMove, toPart, toReservedFor, toUsedIn, where } from './shapes.js';
 
 export const partRef = z.string().min(1).max(200).describe('The part, as the person said it ("M3 screws", "SG90"), or its part number or id');
 const amount = (what: string) => z.int().min(1).max(1_000_000).describe(what);
@@ -30,7 +30,7 @@ export function stockTools(t: Tools) {
 
   server.registerTool('use_part', {
     title: 'Use a part',
-    description: 'Record that units are being taken out of the drawer to use: "I\'m grabbing two ESP32s for the weather station". They stay owned and can come back later with return_part. With a project they are listed in that project; without one they count as on the bench. Also use this for parts built into a project that still exists. For units that are gone for good use consume_part instead.',
+    description: 'Record that units are being taken out of the drawer to use: "I\'m grabbing two ESP32s for the weather station". They stay owned and can come back later with return_part. With a project they are listed in that project; without one they count as on the bench. Also use this for parts built into a project that still exists. Parts reserved for the named project are taken from its reservation. For units that are gone for good use consume_part instead. While a build is only being planned, use reserve_parts instead: nothing has left the drawer yet.',
     inputSchema: z.strictObject({
       part: partRef,
       quantity: amount('How many are being taken').default(1),
@@ -44,7 +44,9 @@ export function stockTools(t: Tools) {
     const project = a.project?.trim() ? await projectOrBench(t, a.project) : null;
     if (a.quantity > part.available) {
       const d = await service.getPart(part.id);
-      if (a.quantity > d.available) throw new NeedsAnswer(`${d.available ? `Only ${d.available} of ${d.name} ${d.available === 1 ? 'is' : 'are'} available, not ${a.quantity}` : `No ${d.name} available`}. Nothing was taken.${d.usedIn.length ? ` Already out: ${places(toUsedIn(d))}.` : ''}`);
+      const free = d.available + (d.reservedFor.find((r) => r.projectId === project?.id)?.quantity ?? 0);
+      const others = toReservedFor(d).filter((r) => r.projectId !== project?.id);
+      if (a.quantity > free) throw new NeedsAnswer(`${free ? `Only ${free} of ${d.name} ${free === 1 ? 'is' : 'are'} available, not ${a.quantity}` : `No ${d.name} available`}. Nothing was taken.${d.usedIn.length ? ` Already out: ${places(toUsedIn(d))}.` : ''}${others.length ? ` Reserved: ${places(others)}. release_parts frees them if the person agrees.` : ''}`);
     }
     const r = await service.usePart(part.id, { quantity: a.quantity, projectId: project?.id ?? null, note: a.note }, t.who(extra));
     return { message: `Took ${a.quantity} x ${part.name} ${project ? `for ${project.name}` : 'onto the bench'}. ${stockLeft(r.part)}`, part: toPart(r.part), movement: toMove(r.movement) };
@@ -63,7 +65,7 @@ export function stockTools(t: Tools) {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, (a, extra) => t.run(async () => {
     const part = await service.getPart((await resolvePart(service, a.part, (p) => p.inUse > 0)).id);
-    if (!part.usedIn.length) throw new NeedsAnswer(`No ${part.name} is out, so there is nothing to put back. All ${part.available} are in the drawer. If these are extra units, use restock_part.`);
+    if (!part.usedIn.length) throw new NeedsAnswer(`No ${part.name} is out, so there is nothing to put back. All ${part.available + part.reserved} are in the drawer. If these are extra units, use restock_part.`);
     if (!a.from?.trim() && part.usedIn.length > 1) throw new NeedsAnswer(`${part.name} is out in ${part.usedIn.length} places: ${places(toUsedIn(part))}. Nothing was changed. Ask where these came from, then call again with "from".`);
     const spot = a.from?.trim() ? await placeOut(t, part, a.from) : part.usedIn[0]!;
     const at = spot.projectId ? `in ${spot.projectName}` : 'on the bench';
@@ -105,12 +107,14 @@ export function stockTools(t: Tools) {
     let projectId: string | null | undefined; // undefined = the drawer
     if (from && !DRAWER.test(from)) projectId = (await placeOut(t, part, from)).projectId;
     else if (!from && part.usedIn.length) {
-      if (part.available > 0 || part.usedIn.length > 1) throw new NeedsAnswer(`${part.name} is in more than one place: ${[part.available ? `${part.available} in the drawer` : '', places(toUsedIn(part))].filter(Boolean).join(', ')}. Nothing was changed. Ask where the ${a.quantity === 1 ? 'one that is gone was' : 'ones that are gone were'}, then call again with "from".`);
+      const inside = part.available + part.reserved;
+      if (inside > 0 || part.usedIn.length > 1) throw new NeedsAnswer(`${part.name} is in more than one place: ${[inside ? `${inside} in the drawer` : '', places(toUsedIn(part))].filter(Boolean).join(', ')}. Nothing was changed. Ask where the ${a.quantity === 1 ? 'one that is gone was' : 'ones that are gone were'}, then call again with "from".`);
       projectId = part.usedIn[0]!.projectId;
     }
     const r = await service.consume(part.id, { quantity: a.quantity, projectId, note: a.note }, t.who(extra));
+    const lost = part.reserved - r.part.reserved;
     const src = projectId === undefined ? '' : projectId === null ? ' from the bench' : ` from ${r.movement.projectName}`;
-    return { message: `Marked ${a.quantity} x ${part.name}${src} as used up. ${r.part.quantity} still owned. ${stockLeft(r.part)}`, part: toPart(r.part), movement: toMove(r.movement) };
+    return { message: `Marked ${a.quantity} x ${part.name}${src} as used up. ${r.part.quantity} still owned. ${stockLeft(r.part)}${lost > 0 ? ` ${lost} fewer ${lost === 1 ? 'is' : 'are'} reserved now, so a planned build is short.` : ''}`, part: toPart(r.part), movement: toMove(r.movement) };
   }));
 
   server.registerTool('count_part', {
@@ -122,8 +126,11 @@ export function stockTools(t: Tools) {
   }, (a, extra) => t.run(async () => {
     const part = await resolvePart(service, a.part);
     const r = await service.count(part.id, { inDrawer: a.inDrawer, note: a.note }, t.who(extra));
-    const before = part.available === a.inDrawer ? 'That matches what was recorded.' : `It was recorded as ${part.available}.`;
-    return { message: `${part.name}: ${a.inDrawer} in the drawer. ${before}${r.part.inUse ? ` Another ${r.part.inUse} in use, ${r.part.quantity} owned in all.` : ''}`, part: toPart(r.part), movement: toMove(r.movement) };
+    const was = part.available + part.reserved;
+    const before = was === a.inDrawer ? 'That matches what was recorded.' : `It was recorded as ${was}.`;
+    const lost = part.reserved - r.part.reserved;
+    const short = lost > 0 ? ` ${lost} fewer ${lost === 1 ? 'is' : 'are'} reserved now, so a planned build is short.` : r.part.reserved ? ` ${r.part.reserved} of them ${r.part.reserved === 1 ? 'is' : 'are'} reserved.` : '';
+    return { message: `${part.name}: ${a.inDrawer} in the drawer. ${before}${short}${r.part.inUse ? ` Another ${r.part.inUse} in use, ${r.part.quantity} owned in all.` : ''}`, part: toPart(r.part), movement: toMove(r.movement) };
   }));
 }
 

@@ -17,6 +17,8 @@
 .seg-projects i { background: var(--use); }
 .seg.seg-projects:not(.is-outside) { color: var(--on-use); }
 .seg-bench i { background: var(--front); border: 3px solid var(--use); }
+/* still in the drawer, but spoken for */
+.seg-reserved i { background: var(--stock); border: 3px dashed var(--use); }
 .seg-none { flex: 1; border-radius: 2px; background: var(--hole); padding: 0 16px; justify-content: center; font-weight: 600; color: var(--quiet); }
 .low, .out { padding-inline: 16px; border-radius: 2px; }
 .low { border: 2px solid var(--line); }

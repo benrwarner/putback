@@ -23,7 +23,7 @@ export interface Data {
 const Ctx = createContext<Data | null>(null);
 export const useData = () => useContext(Ctx)!;
 
-const EMPTY: Summary = { partTypes: 0, units: 0, available: 0, inProjects: 0, onBench: 0, low: 0, out: 0, projects: 0, activeProjects: 0, byCategory: [] };
+const EMPTY: Summary = { partTypes: 0, units: 0, available: 0, inProjects: 0, onBench: 0, reserved: 0, low: 0, out: 0, projects: 0, activeProjects: 0, byCategory: [] };
 const TAG_MS = 4500;
 
 export function DataProvider({ app, reloadApp, online, children }: { app: AppInfo; reloadApp(): Promise<void>; online: boolean; children: (loaded: boolean) => ReactNode }) {
@@ -109,8 +109,13 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
       consume: `Used up ${n} ${part.name}`,
     }[kind];
     const note = 'Undo';
+    const held = projects.find((p) => p.id === a.projectId)?.reserved.find((r) => r.partId === part.id)?.quantity ?? 0;
     const undo = {
-      use: () => api.move(part.id, 'return', { ...a, note }),
+      use: async () => {
+        const r = await api.move(part.id, 'return', { ...a, note });
+        // Taking them may have used up the project's reservation: put that back too
+        return held && a.projectId ? { ...r, part: (await api.reserve(part.id, a.projectId, held)).part } : r;
+      },
       return: () => api.move(part.id, 'use', { ...a, note }),
       restock: () => api.move(part.id, 'consume', { quantity: a.quantity, note }),
       consume: async () => {
@@ -120,7 +125,7 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
     }[kind];
     return run(part, text, () => api.move(part.id, kind, a), undo);
   }, [projects, run]);
-  const count = useCallback<Data['count']>((part, n) => run(part, `Counted ${part.name}: ${num(n)} in the drawer`, () => api.count(part.id, n), () => api.count(part.id, part.available, 'Undo')), [run]);
+  const count = useCallback<Data['count']>((part, n) => run(part, `Counted ${part.name}: ${num(n)} in the drawer`, () => api.count(part.id, n), () => api.count(part.id, part.available + part.reserved, 'Undo')), [run]);
 
   const value = useMemo<Data>(() => ({ app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count }),
     [app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count]);

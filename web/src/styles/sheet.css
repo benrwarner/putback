@@ -41,6 +41,9 @@
 .uses li, .history li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
 .uses a { font-weight: 600; text-underline-offset: 3px; }
 .uses b { font-size: 1.15rem; }
+.uses .held-for { align-items: center; }
+.held-for a { flex: 1; min-width: 0; display: grid; }
+.held-for small { color: var(--quiet); font-weight: 400; }
 .history small { display: block; color: var(--quiet); }
 .history > li > span { min-width: 0; overflow-wrap: anywhere; }
 .by { text-align: right; font-weight: 600; flex: none; max-width: 42%; }

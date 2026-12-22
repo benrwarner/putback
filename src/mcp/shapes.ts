@@ -12,6 +12,7 @@ export const partOut = z.object({
   owned: z.number().describe('Everything owned, wherever it is'),
   available: z.number().describe('In the drawer now, free to take'),
   inUse: z.number().describe('Out of the drawer, in projects or on the bench'),
+  reserved: z.number().describe('In the drawer but held for a project that is being planned or built'),
   status: z.enum(['ok', 'low', 'out']),
 });
 export const usedInOut = z.array(z.object({ place: z.string().describe('Project name, or "bench"'), projectId: z.string().nullable(), quantity: z.number() }));
@@ -26,24 +27,25 @@ export function toPart(p: PartView): z.infer<typeof partOut> {
     id: p.id, name: p.name, category: p.category, partNumber: p.partNumber,
     value: [p.package, ...p.specs.slice(0, 3).map((s) => s.value)].filter(Boolean).join(', '),
     shelf: p.shelf, bucket: p.bucket, location: where(p) || 'no location set',
-    owned: p.quantity, available: p.available, inUse: p.inUse, status: p.status,
+    owned: p.quantity, available: p.available, inUse: p.inUse, reserved: p.reserved, status: p.status,
   };
 }
 export const toUsedIn = (p: PartDetail): z.infer<typeof usedInOut> => p.usedIn.map((u) => ({ place: u.projectId ? u.projectName ?? 'a deleted project' : 'bench', projectId: u.projectId, quantity: u.quantity }));
+export const toReservedFor = (p: PartDetail): z.infer<typeof usedInOut> => p.reservedFor.map((r) => ({ place: r.projectName ?? 'a deleted project', projectId: r.projectId, quantity: r.quantity }));
 export const toMove = (m: Movement): z.infer<typeof moveOut> => ({ at: m.at, kind: m.kind, part: m.partName, quantity: m.quantity, project: m.projectName, actor: m.actor, note: m.note });
 
 export const partDetailOut = partOut.extend({
   manufacturer: z.string(), description: z.string(), package: z.string(), specs: z.array(z.object({ label: z.string(), value: z.string() })),
-  notes: z.string(), datasheetUrl: z.string(), lowAt: z.number(), catalogId: z.string().nullable(), usedIn: usedInOut, recent: z.array(moveOut),
+  notes: z.string(), datasheetUrl: z.string(), lowAt: z.number(), catalogId: z.string().nullable(), usedIn: usedInOut, reservedFor: usedInOut.describe('Projects holding units that are still in the drawer'), recent: z.array(moveOut),
 });
 export const toPartDetail = (p: PartDetail): z.infer<typeof partDetailOut> => ({
   ...toPart(p), manufacturer: p.manufacturer, description: p.description, package: p.package, specs: p.specs, notes: p.notes,
-  datasheetUrl: p.datasheetUrl, lowAt: p.lowAt, catalogId: p.catalog?.id ?? null, usedIn: toUsedIn(p), recent: p.recent.map(toMove),
+  datasheetUrl: p.datasheetUrl, lowAt: p.lowAt, catalogId: p.catalog?.id ?? null, usedIn: toUsedIn(p), reservedFor: toReservedFor(p), recent: p.recent.map(toMove),
 });
-export const projectDetailOut = projectOut.extend({ unitCount: z.number(), parts: z.array(z.object({ part: partOut, quantity: z.number().describe('Units of it in this project') })), recent: z.array(moveOut) });
+export const projectDetailOut = projectOut.extend({ unitCount: z.number(), parts: z.array(z.object({ part: partOut, quantity: z.number().describe('Units of it in this project') })), reserved: z.array(z.object({ part: partOut, quantity: z.number() })).describe('Held for this project but still in their drawers'), recent: z.array(moveOut) });
 export const toProjectDetail = (p: ProjectDetail): z.infer<typeof projectDetailOut> => ({
   id: p.id, name: p.name, description: p.description, status: p.status, unitCount: p.unitCount,
-  parts: p.parts.map((x) => ({ part: toPart(x.part), quantity: x.quantity })), recent: p.recent.map(toMove),
+  parts: p.parts.map((x) => ({ part: toPart(x.part), quantity: x.quantity })), reserved: p.reservedParts.map((x) => ({ part: toPart(x.part), quantity: x.quantity })), recent: p.recent.map(toMove),
 });
 
 /* ---- sentences ---- */
@@ -55,12 +57,13 @@ export const places = (u: z.infer<typeof usedInOut>) => list(u.map((x) => `${x.q
 export function stockLeft(p: PartView): string {
   const loc = where(p);
   const left = p.available > 0 ? `${p.available} left${loc ? ` in ${loc}` : ''}.` : `None left${loc ? ` in ${loc}` : ''}.`;
-  return p.status === 'low' ? `${left} Running low.` : left;
+  const held = p.reserved ? ` ${p.reserved} more reserved.` : '';
+  return `${left}${held}${p.status === 'low' ? ' Running low.' : ''}`;
 }
 /** One line per part, for lists and for "which one did you mean" */
 export function line(p: PartView, withId = false): string {
   const { value } = toPart(p);
-  return `- ${p.name}${value ? ` (${value})` : ''}: ${where(p) || 'no location set'}, ${p.available} available${p.inUse ? `, ${p.inUse} in use` : ''}${withId ? `, id ${p.id}` : ''}`;
+  return `- ${p.name}${value ? ` (${value})` : ''}: ${where(p) || 'no location set'}, ${p.available} available${p.reserved ? `, ${p.reserved} reserved` : ''}${p.inUse ? `, ${p.inUse} in use` : ''}${withId ? `, id ${p.id}` : ''}`;
 }
 function ago(at: string): string {
   const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60_000));

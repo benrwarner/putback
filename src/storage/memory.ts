@@ -1,8 +1,8 @@
 import type { Store, StoreTx } from '../core/adapters.js';
-import type { Allocation, Movement, Part, Project } from '../core/types.js';
+import type { Allocation, Movement, Part, Project, Reservation } from '../core/types.js';
 
-export interface MemoryState { parts: Map<string, Part>; projects: Map<string, Project>; allocations: Map<string, Allocation>; movements: Movement[] }
-export const emptyState = (): MemoryState => ({ parts: new Map(), projects: new Map(), allocations: new Map(), movements: [] });
+export interface MemoryState { parts: Map<string, Part>; projects: Map<string, Project>; allocations: Map<string, Allocation>; reservations: Map<string, Reservation>; movements: Movement[] }
+export const emptyState = (): MemoryState => ({ parts: new Map(), projects: new Map(), allocations: new Map(), reservations: new Map(), movements: [] });
 
 /** Used by tests, and as the engine behind the JSON file store. Transactions run one at a time. */
 export class MemoryStore implements Store {
@@ -17,7 +17,7 @@ export class MemoryStore implements Store {
   tx<T>(fn: (t: StoreTx) => Promise<T>, opts: { readonly?: boolean } = {}): Promise<T> {
     const run = async () => {
       const s = this.state;
-      const draft: MemoryState = opts.readonly ? s : { parts: new Map(s.parts), projects: new Map(s.projects), allocations: new Map(s.allocations), movements: s.movements.slice() };
+      const draft: MemoryState = opts.readonly ? s : { parts: new Map(s.parts), projects: new Map(s.projects), allocations: new Map(s.allocations), reservations: new Map(s.reservations), movements: s.movements.slice() };
       const out = await fn(this.view(draft));
       if (!opts.readonly) { await this.commit(draft); this.state = draft; }
       return out;
@@ -41,10 +41,13 @@ export class MemoryStore implements Store {
       listAllocations: async (f = {}) => c([...s.allocations.values()].filter((a) => (f.partId === undefined || a.partId === f.partId) && (f.projectId === undefined || a.projectId === f.projectId))),
       putAllocation: async (a) => { s.allocations.set(a.id, c(a)); },
       deleteAllocation: async (id) => { s.allocations.delete(id); },
+      listReservations: async (f = {}) => c([...s.reservations.values()].filter((r) => (f.partId === undefined || r.partId === f.partId) && (f.projectId === undefined || r.projectId === f.projectId))),
+      putReservation: async (r) => { s.reservations.set(r.id, c(r)); },
+      deleteReservation: async (id) => { s.reservations.delete(id); },
       addMovement: async (m) => { s.movements.push(c(m)); },
       // reversed first, so of two in the same millisecond the later one still comes first
       listMovements: async (f = {}) => c(s.movements.filter((m) => (!f.partId || m.partId === f.partId) && (!f.projectId || m.projectId === f.projectId)).reverse().sort((a, b) => b.at.localeCompare(a.at)).slice(0, f.limit ?? 50)),
-      clear: async () => { s.parts.clear(); s.projects.clear(); s.allocations.clear(); s.movements.length = 0; },
+      clear: async () => { s.parts.clear(); s.projects.clear(); s.allocations.clear(); s.reservations.clear(); s.movements.length = 0; },
     };
   }
 }

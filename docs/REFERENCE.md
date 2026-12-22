@@ -46,6 +46,8 @@ GET  /parts?q&category&shelf&bucket&projectId&status&sort -> { parts: PartView[]
 POST /parts (PartInput) 201 -> PartView      GET /parts/:id -> PartDetail   PATCH /parts/:id   DELETE /parts/:id 204
 POST /parts/:id/use|return|restock|consume {quantity, projectId?, note?} -> { part, movement }   (projectId null = bench)
 POST /parts/:id/count {inDrawer, note?}
+POST /parts/:id/reserve {projectId, quantity} -> { part, project, quantity, previous }   (quantity is the new total held for that project; 0 releases)
+POST /projects/:id/start          -> { project, taken }   (takes everything reserved for the project out of the drawers)
 PUT  /parts/:id/image (raw body or multipart "file") -> PartView    DELETE /parts/:id/image
 PUT  /parts/:id/model?format=stl  -> PartView   DELETE /parts/:id/model
 POST /parts/:id/model/find -> { part, found: boolean, message }      (fetches from model providers, stores the file)
@@ -67,7 +69,7 @@ POST /sample                      -> loads sample data into an EMPTY inventory
 Outside /api/v1: `/healthz`, `/metrics` (feature; bearer or `?token=`), `/mcp` (feature), and the web app for everything else (`dist/web`, SPA fallback, hashed assets immutable).
 
 ## MCP tools (names fixed)
-find_parts, get_part, use_part, return_part, restock_part, consume_part, count_part, move_part, add_part, update_part, lookup_component, add_component, list_projects, get_project, create_project, update_project, inventory_summary, recent_activity, receive_shipment. Parts and projects are accepted by id OR by name/part number; ambiguity returns the candidates instead of guessing. Answers are short text an agent can relay ("Took 2 x 10k resistor for Weather station. 46 left in shelf 2, bucket 14.") plus structuredContent.
+find_parts, get_part, use_part, return_part, restock_part, consume_part, count_part, move_part, add_part, update_part, lookup_component, add_component, list_projects, get_project, create_project, update_project, inventory_summary, recent_activity, receive_shipment, reserve_parts, release_parts, start_build. Parts and projects are accepted by id OR by name/part number; ambiguity returns the candidates instead of guessing. Answers are short text an agent can relay ("Took 2 x 10k resistor for Weather station. 46 left in shelf 2, bucket 14.") plus structuredContent.
 
 ## Look and feel
 Subject: the steel-framed wall cabinet of small clear-front drawers that every maker has. The wall IS the interface. Used at a glance from across a room, on a wall tablet or TV, and on a phone at the bench.

@@ -5,15 +5,22 @@ let app: Awaited<ReturnType<typeof start>>;
 beforeAll(async () => { app = await start(); }, 120_000);
 afterAll(() => app?.stop());
 
-const SETS = [{ label: 'no parts', parts: 0 }, { label: '3 parts', parts: 3 }, { label: '45 parts', parts: 45 }, { label: '400 parts', parts: 400 }, { label: '45 long names', parts: 45, long: true }, { label: '400 long names', parts: 400, long: true }];
+const SETS = [{ label: 'no parts', parts: 0 }, { label: '3 parts', parts: 3 }, { label: '45 parts', parts: 45 }, { label: '400 parts', parts: 400 }, { label: '45 long names', parts: 45, long: true }, { label: '400 long names', parts: 400, long: true }, { label: '45 parts, some reserved', parts: 45, reserve: true }, { label: '400 long names, some reserved', parts: 400, long: true, reserve: true }];
 
-describe.each(SETS)('$label', ({ parts, long }) => {
+describe.each(SETS)('$label', ({ parts, long, reserve }) => {
   it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s without scrolling, clipping or overlap', async (size) => {
     const mock = await app.mock({ parts, long });
     const { page, errors } = await app.page(size);
     try {
-      const project = (await mock.service.listProjects())[0]?.id;
-      const part = (await mock.service.listParts())[0]?.id;
+      // A plan holding parts adds a fourth block to the bar, rows to a project and lines to a part
+      let planned: string | undefined;
+      if (reserve) {
+        const who = { actor: 'Claude' }, plan = await mock.service.createProject({ name: 'Night lamp with a motion sensor', status: 'planned' });
+        for (const x of (await mock.service.listParts()).filter((p) => p.available > 2).slice(0, 6)) await mock.service.reserve(x.id, { projectId: plan.id, quantity: 2 }, who);
+        planned = plan.id;
+      }
+      const project = planned ?? (await mock.service.listProjects())[0]?.id;
+      const part = (await mock.service.listParts()).find((p) => !reserve || p.reserved > 0)?.id;
       const bad: Record<string, string[]> = {};
       const look = async (label: string, root?: string) => { await page.waitForTimeout(150); const p = await problems(page, root); if (p.length) bad[label] = p.slice(0, 6); };
       const views = ['/', '/find', '/find?q=zzz&status=low', '/projects', ...(project ? [`/projects/${project}`] : []), '/setup', '/setup/features', '/setup/storage', '/setup/catalogs', '/setup/apps', '/setup/data'];

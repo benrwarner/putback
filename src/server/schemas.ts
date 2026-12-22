@@ -19,6 +19,7 @@ const partFields = {
 };
 export const partInput = z.object({ ...partFields, quantity: whole.optional() });
 export const partPatch = z.strictObject(partFields, { error: (i) => (i.code === 'unrecognized_keys' && i.keys?.includes('quantity') ? 'Stock is changed with use, return, restock, consume or count, so the history adds up.' : undefined) }).partial();
+export const reservation = z.object({ projectId: id, quantity: z.number() });
 export const move = z.object({ quantity: z.number().optional(), projectId: id.nullable().optional(), note: z.string().optional() });
 export const count = z.object({ inDrawer: z.number(), note: z.string().optional() });
 const status = z.enum(['planned', 'active', 'done']);
@@ -78,6 +79,7 @@ export const snapshot = z.object({
   })),
   projects: z.array(z.object({ id, name: str.min(1), description: str, status, imageKey: key, createdAt: when, updatedAt: when })),
   allocations: z.array(z.object({ id, partId: id, projectId: id.nullable(), quantity: whole.min(1), updatedAt: when })),
+  reservations: z.array(z.object({ id, partId: id, projectId: id, quantity: whole.min(1), actor: str, updatedAt: when })).optional(),
   movements: z.array(z.object({ id, at: when, kind: z.enum(['added', 'used', 'returned', 'consumed', 'counted', 'moved']), partId: id, partName: str, projectId: id.nullable(), projectName: str.nullable(), quantity: whole, actor: str, note: str })),
 });
 /** Shape is right; now check that it hangs together. */
@@ -93,6 +95,13 @@ export function checkSnapshot(s: z.infer<typeof snapshot>): Snapshot {
     places.add(place); out.set(a.partId, (out.get(a.partId) ?? 0) + a.quantity);
   }
   for (const [pid, n] of out) if (n > parts.get(pid)!.quantity) throw bad(`more ${parts.get(pid)!.name} is out than you own.`);
+  const held = new Set<string>();
+  for (const r of s.reservations ?? []) {
+    if (!parts.has(r.partId) || !projects.has(r.projectId)) throw bad('some parts are reserved for a project that is not in the file.');
+    if (held.has(`${r.partId} ${r.projectId}`)) throw bad('a part is reserved twice for one project.');
+    held.add(`${r.partId} ${r.projectId}`); out.set(r.partId, (out.get(r.partId) ?? 0) + r.quantity);
+  }
+  for (const [pid, n] of out) if (n > parts.get(pid)!.quantity) throw bad(`more ${parts.get(pid)!.name} is out and reserved than you own.`);
   return s as Snapshot;
 }
 

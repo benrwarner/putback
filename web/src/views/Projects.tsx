@@ -52,7 +52,8 @@ export function Projects() {
 
 function Tray({ p, w, h }: { p: ProjectView; w: number; h: number }) {
   const all = useData().parts;
-  const parts = p.holds.flatMap((x) => { const part = all.find((y) => y.id === x.partId); return part ? [{ part, quantity: x.quantity }] : []; }).sort((a, b) => a.part.name.localeCompare(b.part.name));
+  const parts = [...p.holds.map((x) => ({ ...x, reserved: false })), ...p.reserved.map((x) => ({ ...x, reserved: true }))]
+    .flatMap((x) => { const part = all.find((y) => y.id === x.partId); return part ? [{ part, quantity: x.quantity, reserved: x.reserved }] : []; }).sort((a, b) => a.part.name.localeCompare(b.part.name));
   // The biggest tiles that still show every part
   const fits = (c: number) => Math.max(1, Math.floor((w - 24) / (c + 6))) * Math.max(1, Math.floor((h - 62) / (c + 6)));
   let cell = 150;
@@ -60,12 +61,12 @@ function Tray({ p, w, h }: { p: ProjectView; w: number; h: number }) {
   const room = fits(cell);
   const shown = parts.length > room ? parts.slice(0, room - 1) : parts;
   return (
-    <Link to={`/projects/${p.id}`} className={`tray is-${p.status}`} aria-label={`${p.name}, ${PROJECT_STATUS[p.status]}, holds ${plural(p.unitCount, 'part')}`}>
+    <Link to={`/projects/${p.id}`} className={`tray is-${p.status}`} aria-label={`${p.name}, ${PROJECT_STATUS[p.status]}, holds ${plural(p.unitCount, 'part')}${p.reservedCount ? `, ${p.reservedCount} reserved` : ''}`}>
       <span className="tray-head"><strong data-clamp>{p.name}</strong><span className={`pstate is-${p.status}`}>{PROJECT_STATUS[p.status]}</span></span>
       <span className="tray-parts" style={{ '--chip': `${cell}px` } as CSSProperties}>
-        {shown.map((x) => <span className="chip" key={x.part.id} title={`${x.quantity} ${x.part.name}`}><Pic part={x.part} /><b>{short(x.quantity)}</b></span>)}
+        {shown.map((x) => <span className={`chip ${x.reserved ? 'chip-held' : ''}`} key={`${x.part.id}${x.reserved}`} title={`${x.quantity} ${x.part.name}${x.reserved ? ', reserved' : ''}`}><Pic part={x.part} /><b>{short(x.quantity)}</b></span>)}
         {parts.length > shown.length && <span className="chip chip-more"><b>{parts.length - shown.length}</b>more</span>}
-        {!p.partCount && <span className="quiet">{p.status === 'done' ? 'Finished, holds no parts' : 'Holds no parts yet'}</span>}
+        {!p.partCount && !p.reservedCount && <span className="quiet">{p.status === 'done' ? 'Finished, holds no parts' : 'Holds no parts yet'}</span>}
       </span>
     </Link>
   );
@@ -112,24 +113,32 @@ export function Project({ id }: { id: string }) {
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const count = p?.parts.length ?? 0;
+  const rows = p ? [...p.reservedParts.map((x) => ({ ...x, reserved: true })), ...p.parts.map((x) => ({ ...x, reserved: false }))] : [];
+  const count = rows.length;
+  const [busy, setBusy] = useState(false);
   const { per, rowH } = fitRows(box?.h ?? 0, small ? 124 : 76, small ? 132 : 96, count);
   const pages = Math.ceil(count / per), at = Math.min(page, Math.max(0, pages - 1));
   const swipe = useSwipe(at, pages, setPage);
   if (error) return <Empty title="Can’t show this project" actions={<Link className="btn btn-main" to="/projects">All projects</Link>}>{error}</Empty>;
   if (!p) return null;
+  const planned = p.status === 'planned';
+  const start = async () => {
+    setBusy(true);
+    try { const r = await api.startBuild(p.id); await reload(); toast(`Took ${plural(r.taken.reduce((n, x) => n + x.quantity, 0), 'part')} for ${p.name}`); } catch (e) { toast(message(e), { tone: 'error' }); }
+    setBusy(false);
+  };
   return (
     <div className="project">
       <header className="view-head">
         <Link to="/projects" className="icon-btn" aria-label="All projects"><IconArrowLeft aria-hidden /></Link>
         <h1 data-clamp title={p.name}>{p.name}</h1>
         <Choice label="Status" value={p.status} options={STATUS_OPTIONS} onChange={(status) => { api.updateProject(p.id, { status }).then(reload, (e) => toast(message(e), { tone: 'error' })); }} />
-        <span className="view-actions"><button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button><button type="button" className="btn btn-main" onClick={() => setAdding(true)}>Add a part</button></span>
+        <span className="view-actions"><button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button><button type="button" className={`btn ${p.reservedCount ? '' : 'btn-main'}`} onClick={() => setAdding(true)}>{planned ? 'Reserve a part' : 'Add a part'}</button>{p.reservedCount > 0 && <Busy on={busy} className="btn btn-main" onClick={start}>Take {short(p.reservedCount)} reserved</Busy>}</span>
       </header>
       {p.description && <p className="project-note" data-clamp>{p.description}</p>}
       <div className="fill-box" ref={ref} {...swipe}>
-        {count === 0 && <Empty title="No parts here yet" actions={<button type="button" className="btn btn-main" onClick={() => setAdding(true)}>Add a part</button>}>Take parts from your drawers for {p.name}. They stay listed here until you put them back or use them up.</Empty>}
-        <ul className="held">{p.parts.slice(at * per, at * per + per).map((x) => <Held key={x.part.id} x={x} projectId={p.id} h={rowH} />)}</ul>
+        {count === 0 && <Empty title="No parts here yet" actions={<button type="button" className="btn btn-main" onClick={() => setAdding(true)}>{planned ? 'Reserve a part' : 'Add a part'}</button>}>{planned ? `Reserve parts for ${p.name} while you plan it. They stay in their drawers until you start building.` : `Take parts from your drawers for ${p.name}. They stay listed here until you put them back or use them up.`}</Empty>}
+        <ul className="held">{rows.slice(at * per, at * per + per).map((x) => x.reserved ? <ReservedRow key={`r${x.part.id}`} x={x} projectId={p.id} h={rowH} /> : <Held key={x.part.id} x={x} projectId={p.id} h={rowH} />)}</ul>
       </div>
       <Pager page={at} pages={pages} onPage={setPage} />
       {editing && <ProjectForm project={p} onClose={() => setEditing(false)} />}
@@ -159,17 +168,42 @@ function Held({ x, projectId, h }: { x: ProjectPart; projectId: string; h: numbe
   );
 }
 
+function ReservedRow({ x, projectId, h }: { x: ProjectPart; projectId: string; h: number }) {
+  const { reload, toast } = useData();
+  const [busy, setBusy] = useState(false);
+  const release = async () => {
+    setBusy(true);
+    try { await api.reserve(x.part.id, projectId, 0); await reload(); toast(`Released ${x.quantity} ${x.part.name}`); } catch (e) { toast(message(e), { tone: 'error' }); }
+    setBusy(false);
+  };
+  return (
+    <li className="held-row is-reserved" style={{ height: h }}>
+      <button type="button" className="held-part" onClick={() => openPart(x.part.id)}>
+        <Pic part={x.part} /><b className="held-n">{short(x.quantity)}</b>
+        <span><strong data-clamp>{x.part.name}</strong><small data-clamp>Reserved, {place(x.part)}</small></span>
+      </button>
+      <span className="held-act"><Busy on={busy} className="btn btn-quiet" onClick={release}>Release</Busy></span>
+    </li>
+  );
+}
+
 function Picker({ project, onClose }: { project: ProjectDetail; onClose(): void }) {
-  const { parts, move } = useData();
+  const { parts, move, reload, toast } = useData();
+  const planned = project.status === 'planned';
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<PartView | null>(null);
   const [n, setN] = useState(1);
   const [busy, setBusy] = useState(false);
   const hits = filterParts(parts, { q, status: 'available' }).slice(0, 40);
   const picked = sel && (parts.find((p) => p.id === sel.id) ?? sel);
-  const use = async () => { setBusy(true); const ok = await move('use', picked!, { quantity: n, projectId: project.id }); setBusy(false); if (ok) { setSel(null); setN(1); setQ(''); } };
+  // Planning holds the parts where they are; otherwise they come out of the drawer
+  const hold = async () => {
+    try { await api.reserve(picked!.id, project.id, n + (project.reserved.find((r) => r.partId === picked!.id)?.quantity ?? 0)); await reload(); toast(`Reserved ${n} ${picked!.name}`); return true; }
+    catch (e) { toast(message(e), { tone: 'error' }); return false; }
+  };
+  const use = async () => { setBusy(true); const ok = planned ? await hold() : await move('use', picked!, { quantity: n, projectId: project.id }); setBusy(false); if (ok) { setSel(null); setN(1); setQ(''); } };
   return (
-    <Sheet title={`Add to ${project.name}`} className="picker" onClose={onClose} footer={picked && <><Stepper label="How many" value={n} max={picked.available} onChange={setN} /><Busy on={busy} className="btn btn-main" onClick={use}>Use {n}</Busy></>}>
+    <Sheet title={planned ? `Reserve for ${project.name}` : `Add to ${project.name}`} className="picker" onClose={onClose} footer={picked && <><Stepper label="How many" value={n} max={picked.available} onChange={setN} /><Busy on={busy} className="btn btn-main" onClick={use}>{planned ? 'Reserve' : 'Use'} {n}</Busy></>}>
       <Text label="Find a part" value={q} onChange={(v) => { setQ(v); setSel(null); }} autoFocus onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) { setSel(hits[0]); setN(1); } }} />
       <ul className="pick-list">
         {hits.map((p) => <li key={p.id}><button type="button" aria-pressed={sel?.id === p.id} onClick={() => { setSel(p); setN(1); }}><Pic part={p} /><span><strong data-clamp>{p.name}</strong><small data-clamp>{place(p)}</small></span><b>{short(p.available)}</b></button></li>)}

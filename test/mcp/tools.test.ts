@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 
 describe('tool list', () => {
-  const core = ['find_parts', 'get_part', 'use_part', 'return_part', 'restock_part', 'consume_part', 'count_part', 'move_part', 'add_part', 'update_part', 'list_projects', 'get_project', 'create_project', 'update_project', 'inventory_summary', 'recent_activity', 'receive_shipment'];
+  const core = ['find_parts', 'get_part', 'use_part', 'return_part', 'restock_part', 'consume_part', 'count_part', 'move_part', 'add_part', 'update_part', 'list_projects', 'get_project', 'create_project', 'update_project', 'inventory_summary', 'recent_activity', 'receive_shipment', 'reserve_parts', 'release_parts', 'start_build'];
   it('has every tool in the contract, described and annotated, and no way to delete', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...core, 'lookup_component', 'add_component'].sort());
@@ -69,7 +69,7 @@ describe('use_part', () => {
   });
   it('refuses more than there is and says where the rest went', async () => {
     await service.usePart(s.parts.esp.id, { quantity: 3, projectId: s.robot.id }, you);
-    const r = await run('use_part', { part: 'ESP32', quantity: 4 });
+    const r = await run('use_part', { part: 'ESP32s', quantity: 4 });
     expect(r).toMatchObject({ isError: true, text: 'Only 2 of ESP32-WROOM-32 dev board are available, not 4. Nothing was taken. Already out: 3 in Robot arm.' });
   });
   it('does not create a project', async () => {
@@ -280,5 +280,19 @@ describe('receive_shipment', () => {
     expect(done.parts.map((p) => p.owned)).toEqual([8, 100, 1]);
     expect(await env.service.listParts()).toHaveLength(before + 2);
     await c.close();
+  });
+});
+
+describe('planning a build', () => {
+  it('holds what it can, says what is short, then takes it when building starts', async () => {
+    await run('create_project', { name: 'Plant waterer', status: 'planned' });
+    const r = await run('reserve_parts', { project: 'plant waterer', items: [{ part: 'ESP32s', quantity: 1 }, { part: 'SG90', quantity: 40 }] });
+    expect(r.data).toMatchObject({ reserved: [{ quantity: 1, part: { reserved: 1, available: 4 } }], short: [{ part: 'SG90 servo', wanted: 40 }] });
+    expect((await run('get_project', { project: 'plant waterer' })).text).toContain('Reserved, still in the drawers');
+    expect((await run('use_part', { part: 'ESP32s', quantity: 5, project: 'weather station' })).text).toContain('Reserved: 1 in Plant waterer');
+    const go = await run('start_build', { project: 'plant waterer' });
+    expect(go.text).toContain('Plant waterer is now active');
+    expect((await service.getPart(s.parts.esp.id))).toMatchObject({ reserved: 0, inUse: 1, available: 4 });
+    expect((await run('release_parts', { project: 'plant waterer' })).text).toContain('Nothing is reserved');
   });
 });

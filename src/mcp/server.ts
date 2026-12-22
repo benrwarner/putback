@@ -40,11 +40,15 @@ export interface Tools {
 const INSTRUCTIONS = `putback keeps a person's physical parts: what they own, which drawer it is in, and which project it is in. People will talk casually ("grabbing two ESP32s for the weather station"); your job is to record exactly that.
 
 Words
-- owned: every unit, wherever it is. available: in the drawer right now, free to take. owned = available + in use.
+- owned: every unit, wherever it is. available: in the drawer right now, free to take. owned = available + reserved + in use.
+- reserved: still in the drawer, but held for a project that is being planned.
 - in use: out of the drawer, either in a project or on the bench (taken, no project given). Still owned, and can be put back.
 - shelf and bucket: where the drawer is. Say "shelf 2, bucket 14". Either may be empty.
 
 Which tool
+- Planning or designing a build with the person: hold each part you settle on with reserve_parts (make the project with create_project, status planned), and tell them what is short so they can buy it. Do not use use_part for a plan.
+- They start building what was reserved: start_build.
+- A plan changes or is dropped: release_parts.
 - Taking parts, "grabbing", "using", "putting them in the robot": use_part. Give the project if they named one.
 - Putting parts back in the drawer: return_part.
 - Gone for good, "used up", "broke", "lost", "threw out": consume_part.
