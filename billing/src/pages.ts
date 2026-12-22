@@ -3,6 +3,8 @@ import { PLANS, REFUND_DAYS, type Plan } from './config';
 import { ENDED, ENTITLED, type Subscription } from './store';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const link = (path: string, label: string) => `<a href="https://putback.space/${path}">${label}</a>`;
+const agree = `the ${link('terms', 'terms of use')} and ${link('privacy', 'privacy policy')}`;
 const day = (s: number) => new Date(s * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 export function page(title: string, body: string, status = 200, headers: Record<string, string> = {}) {
@@ -20,6 +22,7 @@ button{font:inherit;background:#10262f;color:#fff;border:0;border-radius:6px;pad
 
 export const plansBody = (prices: Record<Plan, string>) =>
   `<p>Optional. You can still host all of putback yourself.</p>` +
+  `<p>The plan renews every month until you cancel. ${link('refunds', 'Cancel any time')} from your account. By subscribing you agree to ${agree}.</p>` +
   (Object.keys(PLANS) as Plan[]).map((p) => `<section><h2>${esc(PLANS[p].name)}: ${esc(prices[p])}</h2><p>${esc(PLANS[p].blurb)}</p>
 <form method="post" action="/checkout"><input type="hidden" name="plan" value="${p}"><button>Subscribe</button></form></section>`).join('') +
   `<p><a href="/account">Your account</a></p>`;
@@ -33,7 +36,8 @@ export function line(s: Subscription) {
 }
 
 export const signInBody = `<p>We email you a link. There is no password.</p>
-<form method="post" action="/signin"><input type="email" name="email" required autocomplete="email" aria-label="Email"><button>Send link</button></form>`;
+<form method="post" action="/signin"><input type="email" name="email" required autocomplete="email" aria-label="Email"><button>Send link</button></form>
+<p>By signing in you agree to ${agree}.</p>`;
 
 export const confirmBody = (email: string, token: string) =>
   `<p>Sign in as <b>${esc(email)}</b>?</p><form method="post" action="/signin/verify"><input type="hidden" name="token" value="${esc(token)}"><button>Sign in</button></form>`;
