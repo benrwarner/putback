@@ -3,7 +3,7 @@ import type { PartDetail, PartView } from '../core/types.js';
 import { NeedsAnswer, resolvePart, resolveProject } from './resolve.js';
 import type { Tools } from './server.js';
 import { matchesWords } from './match.js';
-import { message, moveOut, partOut, places, stockLeft, toMove, toPart, toReservedFor, toUsedIn, where } from './shapes.js';
+import { message, moveOut, onMap, partOut, places, stockLeft, toMove, toPart, toReservedFor, toUsedIn, where } from './shapes.js';
 
 export const partRef = z.string().min(1).max(200).describe('The part, as the person said it ("M3 screws", "SG90"), or its part number or id');
 const amount = (what: string) => z.int().min(1).max(1_000_000).describe(what);
@@ -74,7 +74,7 @@ export function stockTools(t: Tools) {
     if (quantity > spot.quantity) throw new NeedsAnswer(`Only ${spot.quantity} x ${part.name} ${spot.quantity === 1 ? 'is' : 'are'} out ${at}, not ${quantity}. Nothing was changed.${part.usedIn.length > 1 ? ` In total: ${places(toUsedIn(part))}.` : ''}`);
     const r = await service.returnPart(part.id, { quantity, projectId: spot.projectId, note: a.note }, t.who(extra));
     const loc = where(r.part);
-    const home = loc ? `${quantity === 1 ? 'It belongs' : 'They belong'} in ${loc}, which now has ${r.part.available}.` : `${r.part.available} available now. No shelf or bucket is set for it.`;
+    const home = loc ? `${quantity === 1 ? 'It belongs' : 'They belong'} in ${loc}${onMap(await service.mapUnits(), r.part)}, which now has ${r.part.available}.` : `${r.part.available} available now. No shelf or bucket is set for it.`;
     return { message: `Put back ${quantity} x ${part.name} ${spot.projectId ? `from ${spot.projectName}` : 'from the bench'}. ${home}`, part: toPart(r.part), movement: toMove(r.movement) };
   }));
 

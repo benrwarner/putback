@@ -27,7 +27,7 @@ export const plansBody = (prices: Record<Plan, string>) =>
 <form method="post" action="/checkout"><input type="hidden" name="plan" value="${p}"><button>Subscribe</button></form></section>`).join('') +
   `<p><a href="/account">Your account</a></p>`;
 
-function line(s: Subscription) {
+export function line(s: Subscription) {
   if (ENDED.includes(s.status)) return 'Ended.';
   if (s.ends_at) return `Cancelled. Stays on until ${day(s.ends_at)}.`;
   if (s.status === 'past_due') return 'The last payment failed. Update your card to keep this on.';
@@ -47,6 +47,22 @@ export const consentBody = (app: string, email: string, host: string, local: boo
 <p>Signed in as ${esc(email)}. You will be sent back to <b>${esc(host)}</b>.</p>${local ? '<p>That is a program on this computer. Only allow it if you just started this yourself.</p>' : ''}
 <form method="post" action="/oauth/authorize">${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('')}<button name="allow" value="yes">Allow</button> <button name="allow" value="no">Don’t allow</button></form>`;
 
+export const emailBody = (email: string) =>
+  `<p>You sign in with ${esc(email)}. We send a link to the new address to check that it is yours.</p>
+<form method="post" action="/account/email"><input type="email" name="email" required autocomplete="email" aria-label="New email"><button>Send link</button></form><p><a href="/account">Keep this address</a></p>`;
+
+export const deleteBody = (email: string) =>
+  `<p>This deletes the account for <b>${esc(email)}</b>:</p>
+<ul><li>Your subscription is cancelled now, without a refund for the time left.</li><li>Your cloud inventory, photos, 3D files and backups are erased.</li><li>Your access tokens and connected apps stop working.</li></ul>
+<p>It can't be undone, so <b>download your data first</b> if you want to keep it. Stripe keeps its records of past payments, and our database provider’s recovery history can hold a copy for up to 30 days.</p>
+<form method="post" action="/account/delete"><button>Email me a link to delete it</button></form><p><a href="/account">Keep my account</a></p>`;
+
+export const confirmChangeBody = (purpose: 'email' | 'delete', email: string, token: string) =>
+  (purpose === 'delete'
+    ? `<p>Delete the account for <b>${esc(email)}</b> and everything in it, for good?</p>`
+    : `<p>Sign in with <b>${esc(email)}</b> from now on?</p>`) +
+  `<form method="post" action="/account/confirm"><input type="hidden" name="token" value="${esc(token)}"><button>${purpose === 'delete' ? 'Delete my account' : 'Change email'}</button></form><p><a href="/account">Cancel</a></p>`;
+
 export const tokenBody = (name: string, token: string) =>
   `<p>Copy the token for <b>${esc(name)}</b> now. It is not shown again.</p><p><code>${esc(token)}</code></p><p><a href="/account">Your account</a></p>`;
 
@@ -61,5 +77,6 @@ export function accountBody(account: Account, subs: Subscription[], tokens: Toke
   return `<p>Signed in as ${esc(account.email)}.</p>${list}${manage}${elsewhere}
 <h2>Access tokens</h2><p>For your own putback and your agent to reach this account. Apps you connected are listed here too.</p>${keys}
 <form method="post" action="/tokens"><input name="name" maxlength="60" placeholder="Name, such as Workshop" aria-label="Token name"><button>New token</button></form>
-<h2>Sign out</h2>${button('/signout', 'Sign out')}<br>${button('/signout/everywhere', 'Sign out everywhere')}`;
+<h2>Sign out</h2>${button('/signout', 'Sign out')}<br>${button('/signout/everywhere', 'Sign out everywhere')}
+<p><a href="/account/email">Change email</a> · <a href="/account/delete">Delete account</a></p>`;
 }

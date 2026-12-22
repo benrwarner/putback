@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import type { AppEnv } from '../app.js';
 import type { Runtime } from '../runtime.js';
-import { count, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, reservation, shipment, shipmentUndo, tidy } from '../schemas.js';
+import { count, mapUnitInput, mapUnitPatch, move, movementQuery, parse, partInput, partPatch, partQuery, projectInput, projectPatch, readJson, reservation, shipment, shipmentUndo, tidy } from '../schemas.js';
 
 export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' | 'removeFiles'>) {
   const s = rt.service;
@@ -36,6 +36,11 @@ export function inventoryRoutes(api: Hono<AppEnv>, rt: Pick<Runtime, 'service' |
     await rt.removeFiles(orphans);
     return c.json(r);
   });
+
+  api.get('/map', async (c) => c.json({ units: await s.mapUnits() }));
+  api.post('/map/units', async (c) => c.json(await s.createMapUnit(await readJson(c.req.raw, mapUnitInput)), 201));
+  api.patch('/map/units/:id', async (c) => c.json(await s.updateMapUnit(c.req.param('id'), await readJson(c.req.raw, mapUnitPatch))));
+  api.delete('/map/units/:id', async (c) => { await rt.removeFiles(await s.deleteMapUnit(c.req.param('id'))); return c.body(null, 204); });
 
   api.get('/projects', async (c) => c.json({ projects: await s.listProjects() }));
   api.post('/projects', async (c) => c.json(await s.createProject(tidy(await readJson(c.req.raw, projectInput))), 201));

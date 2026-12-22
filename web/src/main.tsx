@@ -5,7 +5,7 @@ import './styles/views.css';
 import './styles/sheet.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { applyTheme } from './lib/theme';
+import { applyLook } from './lib/theme';
 
-applyTheme();
+applyLook();
 createRoot(document.getElementById('root')!).render(<App />);

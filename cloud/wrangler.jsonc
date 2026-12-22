@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat"],
+  // The web app people see after signing in: the same one a self-hosted putback serves. run_worker_first keeps this
+  // Worker in charge of every address. The sign-in, plan and checkout pages come from billing/ over a service binding.
+  "build": { "command": "npm run build:web", "cwd": ".." },
+  "assets": { "directory": "../dist/web", "binding": "ASSETS", "run_worker_first": true, "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  "services": [{ "binding": "BILLING", "service": "putback-billing" }],
   "observability": { "enabled": true },
   "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inventory"] }],
@@ -12,19 +17,23 @@
   // Photos, 3D files and the nightly copy of each inventory
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud" }],
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "8480", "simple": { "limit": 600, "period": 60 } }],
-  "vars": { "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" },
+  "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" },
 
   // A separate copy for trying things out: `wrangler deploy --env test`
   "env": {
     "test": {
       "name": "putback-cloud-test",
+      // Where people sign in and use the dashboard. workers.dev stays on for agents already connected there.
+      "routes": [{ "pattern": "cloud.putback.space", "custom_domain": true }],
+      "workers_dev": true,
+      "services": [{ "binding": "BILLING", "service": "putback-billing" }],
       "durable_objects": { "bindings": [{ "name": "INVENTORY", "class_name": "Inventory" }] },
       // The sandbox accounts database, so signing in there gives a token that works here. billing/ owns its tables:
       // never apply migrations to it from here. migrations_dir is for the local test database.
       "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "../billing/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "putback-cloud-test" }],
       "ratelimits": [{ "name": "LIMITER", "namespace_id": "8481", "simple": { "limit": 600, "period": 60 } }],
-      "vars": { "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://putback-billing.neb-938.workers.dev" }
+      "vars": { "EASYEDA": "off", "FILE_LIMIT_MB": "1024", "AUTH_URL": "https://cloud.putback.space", "APP_URL": "https://cloud.putback.space" }
     }
   }
 }

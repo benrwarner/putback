@@ -1,22 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { PartView } from '../../../src/core/types';
 import { Busy, Empty, Pager, useNarrow, useSwipe } from '../components/Bits';
 import { Drawer } from '../components/Drawer';
 import { Pic } from '../components/Pic';
 import { api, message } from '../lib/api';
 import { useData } from '../lib/data';
-import { layoutWall, useBox, type Shelf, textScale } from '../lib/fit';
+import { layoutWall, useBox, type Shelf, textScale, drawerScale } from '../lib/fit';
 import { place, shelfName, short } from '../lib/labels';
 import { openAdd, openPart } from '../lib/route';
 import { Metrics } from './Metrics';
 
 let lastPage = 0; // the wall comes back where you left it
+const StationLately = lazy(async () => ({ default: (await import('./Station')).StationLately }));
+const PAGE_MS = 12_000;
 
-export function Wall() {
-  const { parts, summary, tag, toast, reload } = useData();
+export function Wall({ station = false, idle = false }: { station?: boolean; idle?: boolean }) {
+  const { app, parts, summary, tag, toast, reload } = useData();
   const small = useNarrow();
   const tight = useNarrow('(max-width: 899px)');
-  const wide = useNarrow('(min-width: 1500px)');
+  const wide = useNarrow(station ? '(min-width: 1100px)' : '(min-width: 1500px)');
   const [ref, box] = useBox<HTMLDivElement>();
   const [page, setPage] = useState(lastPage);
   const [busy, setBusy] = useState(false);
@@ -26,10 +28,10 @@ export function Wall() {
     for (const p of parts) m.set(p.shelf, [...(m.get(p.shelf) ?? []), p]);
     return [...m].map(([key, items]): Shelf<PartView> => ({ key, items }));
   }, [parts]);
-  const z = textScale();
+  const z = textScale(), d = drawerScale();
   const layout = useMemo(() => box && box.h > 0 ? layoutWall(shelves, box, small
-    ? { gap: 6, ledge: 24 * z, rowGap: 8, min: { w: 106 * z, h: 92 * z }, pager: 48 }
-    : { gap: 8, ledge: 28 * z, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)) * z, h: Math.max(84 * z, box.h / 7) }, pager: 52 }) : null, [shelves, box, small, z]);
+    ? { gap: 6, ledge: 24 * z, rowGap: 8, min: { w: 106 * z * d, h: 92 * z * d }, pager: 48 }
+    : { gap: 8, ledge: 28 * z, rowGap: 12, min: { w: Math.max(116, Math.min(168, box.w / 11)) * z * d, h: Math.max(84 * z, box.h / 7) * d }, pager: 52 }) : null, [shelves, box, small, z, d]);
 
   const pages = layout?.pages.length ?? 1;
   const at = Math.min(page, pages - 1);
@@ -42,10 +44,19 @@ export function Wall() {
   useEffect(() => {
     if (!tag || !layout || tag.at === told.current) return;
     told.current = tag.at;
+    // A station has nobody at it to turn the page, so it turns to the drawer itself
+    if (station) { const to = layout.pages.findIndex((pg) => pg.some((r) => r.some((s) => s.items.some((p) => p.id === tag.partId)))); if (to >= 0) turn(to); return; }
     if (tag.text.startsWith('You ') || rows.some((r) => r.some((s) => s.items.some((p) => p.id === tag.partId)))) return;
     const p = parts.find((x) => x.id === tag.partId);
     if (p) toast(`${tag.text}: ${p.name}`);
-  }, [tag, layout, rows, parts, toast]);
+  }, [tag, layout, rows, parts, toast, station]);
+
+  // Left alone, a station goes round its pages, so everything is seen. A drawer that just moved stays up.
+  useEffect(() => {
+    if (!idle || pages < 2 || tag) return;
+    const t = setTimeout(() => turn((at + 1) % pages), PAGE_MS);
+    return () => clearTimeout(t);
+  }, [idle, pages, at, tag]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -66,9 +77,9 @@ export function Wall() {
 
   if (!parts.length) return (
     <div className="wall-view">
-      <Empty title="Your wall is empty" actions={<>
+      <Empty title="Your wall is empty" actions={app.writable !== false && <>
         <button type="button" className="btn btn-main" onClick={() => openAdd()}>Add your first part</button>
-        <Busy on={busy} className="btn" onClick={async () => { setBusy(true); try { await api.sample(); await reload(); toast('Loaded sample parts'); } catch (e) { toast(message(e), { tone: 'error' }); } setBusy(false); }}>Load sample parts</Busy>
+        {!app.hosted && <Busy on={busy} className="btn" onClick={async () => { setBusy(true); try { await api.sample(); await reload(); toast('Loaded sample parts'); } catch (e) { toast(message(e), { tone: 'error' }); } setBusy(false); }}>Load sample parts</Busy>}
       </>}>Each part gets a drawer here. Give it a shelf and a bucket number and you will always find it.</Empty>
     </div>
   );
@@ -95,7 +106,10 @@ export function Wall() {
             {pages > 1 && <Pager page={at} pages={pages} onPage={turn} />}
           </div>
         </div>
-        {wide && low.length > 0 && <LowList parts={low} />}
+        {wide && (station ? <div className="station-rail">
+          {low.length > 0 && <LowList parts={low} />}
+          <Suspense fallback={null}><StationLately /></Suspense>
+        </div> : low.length > 0 && <LowList parts={low} />)}
       </div>
     </div>
   );

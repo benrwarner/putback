@@ -9,7 +9,7 @@ import { AppError, type AppEvent } from '../../src/core/types';
 import { MemoryStore } from '../../src/storage/memory';
 import { seed } from './seed';
 
-export interface MockOptions { /** 0 picks a free one */ port: number; parts?: number; long?: boolean; setupDone?: boolean; token?: string; features?: Partial<Features>; costs?: boolean; webDir?: string }
+export interface MockOptions { /** 0 picks a free one */ port: number; parts?: number; long?: boolean; setupDone?: boolean; token?: string; features?: Partial<Features>; costs?: boolean; webDir?: string; /** Answer like putback cloud, to a signed-in person */ hosted?: { signedIn?: boolean; plan?: 'active' | 'none'; agents?: boolean } }
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
 const STATUS = { not_found: 404, invalid: 400, conflict: 409, not_enough: 409, unavailable: 503, feature_off: 403, unauthorized: 401 } as const;
 
@@ -67,12 +67,20 @@ export async function startMock(o: MockOptions) {
     setupDone: o.setupDone ?? true, name: 'putback', features: { ...PRESETS.balanced.features, models3d: true, ...o.features }, storage: { adapter: 'sqlite', options: {} }, files: { adapter: 'disk', options: {} },
     catalogs: { lcsc: { enabled: true, options: {} } } as Record<string, unknown>, connections: [{ id: 'c1', adapter: 'mqtt', label: 'Home Assistant', enabled: true, options: { url: 'mqtt://ha.lan', password: '__set__' } }] as { id: string; enabled: boolean }[],
   };
+  let signedIn = o.hosted?.signedIn ?? true;
+  let connections = o.hosted?.agents ? [{ id: 't1', name: 'Claude', app: true, createdAt: Date.now() - 86_400_000, lastUsedAt: Date.now() - 120_000 }, { id: 't2', name: 'Workshop wall', app: false, createdAt: Date.now() - 86_400_000, lastUsedAt: Date.now() - 3_600_000 }] : [];
   const app = new Hono();
   app.onError((e, c) => (e instanceof AppError ? c.json({ error: { code: e.code, message: e.message, details: e.details } }, STATUS[e.code]) : (console.error(e), c.json({ error: { code: 'unavailable', message: 'The mock server failed.' } }, 500))));
   const A = '/api/v1', who = (c: Context) => ({ actor: c.req.header('X-putback-Actor') ?? 'You' });
   const id = (c: Context) => c.req.param('id')!;
   app.use(`${A}/*`, async (c, next) => { if (token && !session && !/\/(app|login)$/.test(c.req.path)) throw new AppError('unauthorized', 'Sign in with the access token first.'); await next(); });
-  app.get(`${A}/app`, (c) => c.json({ name: config.name, version: '0.1.0', setupDone: config.setupDone, authRequired: !!token, authed: !token || session, features: config.features, publicUrl: '' }));
+  app.get(`${A}/app`, (c) => c.json({ name: config.name, version: '0.1.0', setupDone: config.setupDone, authRequired: !!token, authed: !token || session, features: config.features, publicUrl: '',
+    ...(o.hosted && { hosted: true, writable: o.hosted.plan !== 'none', authed: signedIn, authRequired: true }) }));
+  // What the cloud's front door answers about the account
+  app.get(`${A}/account`, (c) => c.json({ email: 'you@example.com', entitled: o.hosted?.plan !== 'none', plan: o.hosted?.plan === 'none' ? 'No active plan.' : 'On. Renews January 22, 2027.', billing: o.hosted?.plan !== 'none', connections }));
+  app.post(`${A}/account/tokens`, async (c) => { const { name } = await c.req.json(); connections.push({ id: `t${connections.length + 1}`, name, app: false, createdAt: Date.now(), lastUsedAt: null }); return c.json({ token: `pbk_${'x'.repeat(43)}` }, 201); });
+  app.delete(`${A}/account/tokens/:id`, (c) => { connections = connections.filter((x) => x.id !== c.req.param('id')); return c.body(null, 204); });
+  app.post(`${A}/account/signout`, (c) => { signedIn = false; return c.json({ ok: true }); });
   app.post(`${A}/login`, async (c) => { if ((await c.req.json()).token !== token) throw new AppError('unauthorized', 'That token is not right. Check it and try again.'); session = true; return c.json({ ok: true }); });
   app.post(`${A}/logout`, (c) => { session = false; return c.json({ ok: true }); });
 
@@ -102,12 +110,18 @@ export async function startMock(o: MockOptions) {
   app.delete(`${A}/parts/:id/model`, async (c) => c.json((await service.setFile(id(c), { model: null })).part));
   app.post(`${A}/parts/:id/model/find`, async (c) => c.json({ part: await service.getPart(id(c)), found: false, message: 'No 3D model was found for this part. You can still see its typical shape.' }));
   app.get(`${A}/files/*`, (c) => { const b = blobs.get(c.req.path.slice(`${A}/files/`.length)); return b ? new Response(b.data as BodyInit, { headers: { 'Content-Type': b.type } }) : c.body(null, 404); });
+  app.get(`${A}/map`, async (c) => c.json({ units: await service.mapUnits() }));
+  app.post(`${A}/map/units`, async (c) => c.json(await service.createMapUnit(await c.req.json()), 201));
+  app.patch(`${A}/map/units/:id`, async (c) => c.json(await service.updateMapUnit(id(c), await c.req.json())));
+  app.delete(`${A}/map/units/:id`, async (c) => { await service.deleteMapUnit(id(c)); return c.body(null, 204); });
+  app.put(`${A}/map/units/:id/image`, async (c) => c.json((await service.setMapImage(id(c), await put(c))).unit));
   app.get(`${A}/projects`, async (c) => c.json({ projects: await service.listProjects() }));
   app.post(`${A}/projects`, async (c) => c.json(await service.createProject(await c.req.json()), 201));
   app.get(`${A}/projects/:id`, async (c) => c.json(await service.getProject(id(c))));
   app.patch(`${A}/projects/:id`, async (c) => c.json(await service.updateProject(id(c), await c.req.json())));
   app.delete(`${A}/projects/:id`, async (c) => { await service.deleteProject(id(c), { returnParts: c.req.query('returnParts') === 'true' }, who(c)); return c.body(null, 204); });
-  app.get(`${A}/movements`, async (c) => c.json({ movements: await service.movements() }));
+  app.post(`${A}/projects/:id/start`, async (c) => c.json(await service.startBuild(id(c), who(c))));
+  app.get(`${A}/movements`, async (c) => c.json({ movements: await service.movements({ limit: Number(c.req.query('limit')) || undefined }) }));
   app.get(`${A}/lookup`, (c) => { const q = c.req.query('id') ?? '', hit = /C25804/i.test(q); return c.json({ query: q, ...(hit && /qty/i.test(q) && { scanned: { quantity: 100 } }), results: hit ? [RESISTOR] : [], failures: [] }); });
   app.get(`${A}/lookup/search`, (c) => c.json({ results: /resistor/i.test(c.req.query('q') ?? '') ? [RESISTOR, { ...RESISTOR, id: 'C22775', name: '100 ohm 0603 resistor', partNumber: '0603WAF1000T5E' }] : [] }));
   app.post(`${A}/lookup/add`, async (c) => { const b = await c.req.json(); return c.json(await service.createPart({ ...b.part, catalog: { provider: b.part.provider, id: b.part.id }, quantity: b.quantity, shelf: b.shelf, bucket: b.bucket, lowAt: b.lowAt }, who(c)), 201); });

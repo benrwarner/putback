@@ -13,14 +13,14 @@ export function Ways() {
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <section className="ways">
+    <section className="ways" id="pricing">
       <Rise><h2>Your shelf or ours.</h2></Rise>
       <div className="halves">
         <article id="self-host" className="half is-own">
           <header><h3>Self-hosted</h3><p><b>Free</b><span>available now</span></p></header>
           <p>The whole app on a machine you own. MIT licence, your parts on your disk, agents over MCP on your network.</p>
           <div className="command"><code ref={code}>{RUN_PARTS.map((s) => <Fragment key={s}><span>{s}</span> </Fragment>)}</code></div>
-          <div className="row"><button type="button" className="btn btn-tape js-only" onClick={copy}>{copied ? 'Copied' : 'Copy command'}</button><a className="btn" href={`${REPO}#run-it`}>Setup guide</a></div>
+          <div className="row"><button type="button" className="btn btn-tape js-only" onClick={copy}>{copied ? 'Copied' : 'Copy command'}</button><a className="btn" href="https://docs.putback.space/install/">Setup guide</a></div>
         </article>
         <article id="cloud" className="half is-cloud">
           <header><h3>Cloud</h3><p><b>$5</b><span>a month, coming soon</span></p></header>

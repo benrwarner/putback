@@ -6,6 +6,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "putback-billing", "database_id": "b4b89ba3-7010-48d3-83e8-66f0c30dcb80", "migrations_dir": "migrations" }],
   // Sends the sign-in links. The From address must be on a domain onboarded to Cloudflare Email Sending.
   "send_email": [{ "name": "EMAIL" }],
+  // Erases a deleted account's hosted data. Deploy cloud/ first. Accounts can't be deleted without it.
+  "services": [{ "binding": "CLOUD", "service": "putback-cloud-test", "entrypoint": "Purge" }],
   // Not secret. These are the sandbox values; replace them from `npm run stripe:setup` before going live. Sign-in stays closed while EMAIL_FROM is empty, and checkout while PRICE_CLOUD is.
-  "vars": { "EMAIL_FROM": "sign-in@putback.space", "PRICE_CLOUD": "price_1UpLSBGRfloTfxDyfShggUB7", "PORTAL_CONFIG_ID": "bpc_1UpLOnGRfloTfxDyY5ODbab8", "PORTAL_LOGIN_URL": "https://billing.stripe.com/p/login/test_9B600j1Ogc0z7qh38QdQQ00", "ALLOW_LIVE": "false", "CLOUD_URLS": "https://putback-cloud-test.neb-938.workers.dev" }
+  "vars": { "EMAIL_FROM": "sign-in@putback.space", "PRICE_CLOUD": "price_1UpLSBGRfloTfxDyfShggUB7", "PORTAL_CONFIG_ID": "bpc_1UpLOnGRfloTfxDyY5ODbab8", "PORTAL_LOGIN_URL": "https://billing.stripe.com/p/login/test_9B600j1Ogc0z7qh38QdQQ00", "ALLOW_LIVE": "false", "CLOUD_URLS": "https://cloud.putback.space https://putback-cloud-test.neb-938.workers.dev", "APP_URL": "https://cloud.putback.space" }
 }

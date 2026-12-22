@@ -2,12 +2,21 @@ import type { CatalogPart, ConnectionDef, ImportRow, OptionField, Options } from
 import type { Existing, Receipt, Received, ShipmentLine } from '../../../src/core/shipments';
 import type { CostReport, FeatureId, FeatureInfo, Features, PresetId } from '../../../src/core/features';
 import type {
-  Movement, PartDetail, PartInput, PartPatch, PartView, Project, ProjectDetail, ProjectInput, ProjectView, Snapshot, Summary,
+  MapUnit, MapUnitInput, Movement, PartDetail, PartInput, PartPatch, PartView, Project, ProjectDetail, ProjectInput, ProjectView, Snapshot, Summary,
 } from '../../../src/core/types';
 
 export type { CatalogPart, ImportRow, OptionField, Options, CostReport, FeatureId, FeatureInfo, Features, PresetId };
 
-export interface AppInfo { name: string; version: string; setupDone: boolean; authRequired: boolean; authed: boolean; features: Features; publicUrl: string; cloud?: { online: boolean } }
+export interface AppInfo { name: string; version: string; setupDone: boolean; authRequired: boolean; authed: boolean; features: Features; publicUrl: string; cloud?: { online: boolean };
+  /** Set when this page is served by putback cloud, where people sign in with an account. */ hosted?: boolean;
+  /** False in the cloud without an active plan: everything can be seen and downloaded, nothing changed. */ writable?: boolean }
+export interface CloudAccount {
+  email: string; entitled: boolean;
+  /** One sentence about the plan, such as when it renews */ plan: string;
+  /** Has paid before, so there is a billing page to open */ billing: boolean;
+  /** Tokens made here and apps that signed in by themselves */
+  connections: { id: string; name: string; app: boolean; createdAt: number; lastUsedAt: number | null }[];
+}
 /** An adapter as the browser sees it: the definition without its code. */
 export type Adapter = Pick<ConnectionDef, 'id' | 'label' | 'description' | 'runs' | 'options'>;
 export interface ConnectionConfig { id: string; adapter: string; label: string; enabled: boolean; options: Options }
@@ -68,6 +77,11 @@ const get = <T,>(p: string) => call<T>('GET', p);
 const post = <T,>(p: string, b: unknown = {}) => call<T>('POST', p, b);
 
 export const api = {
+  movements: async (limit = 30) => (await get<{ movements: Movement[] }>(`/movements?limit=${limit}`)).movements,
+  account: () => get<CloudAccount>('/account'),
+  createToken: (name: string) => post<{ token: string }>('/account/tokens', { name }),
+  revokeToken: (id: string) => call<void>('DELETE', `/account/tokens/${encodeURIComponent(id)}`),
+  signOut: (everywhere: boolean) => post<unknown>('/account/signout', { everywhere }),
   app: () => get<AppInfo>('/app'),
   login: (token: string) => post<unknown>('/login', { token }),
   logout: () => post<unknown>('/logout'),
@@ -87,6 +101,11 @@ export const api = {
   /** quantity is the new total held for the project; 0 releases it */
   reserve: (id: string, projectId: string, quantity: number) => post<{ part: PartView }>(`/parts/${id}/reserve`, { projectId, quantity }),
   startBuild: (projectId: string) => post<{ taken: { part: PartView; quantity: number }[] }>(`/projects/${projectId}/start`),
+  map: async () => (await get<{ units: MapUnit[] }>('/map')).units,
+  createUnit: (u: MapUnitInput) => post<MapUnit>('/map/units', u),
+  updateUnit: (id: string, u: Partial<MapUnitInput>) => call<MapUnit>('PATCH', `/map/units/${id}`, u),
+  deleteUnit: (id: string) => call<void>('DELETE', `/map/units/${id}`),
+  putUnitImage: (id: string, file: Blob) => call<MapUnit>('PUT', `/map/units/${id}/image`, file),
   projects: async () => (await get<{ projects: ProjectView[] }>('/projects')).projects,
   project: (id: string) => get<ProjectDetail>(`/projects/${id}`),
   createProject: (p: ProjectInput) => post<Project>('/projects', p),

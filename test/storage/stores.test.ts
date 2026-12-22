@@ -178,12 +178,24 @@ describe.each(KINDS)('$name', (k) => {
     expect((await a.tx((t) => t.listParts())).length).toBe(2);
   });
 
+  it('keeps the shop map, updates it in place and deletes', async () => {
+    const s = await empty(k);
+    const u = { id: 'm1', name: 'Rack', imageKey: null, aspect: 1.5, spots: [{ id: 's', shelf: '2', bucket: '', x: 0.1, y: 0.2, w: 0.5, h: 0.1 }], createdAt: T, updatedAt: T };
+    await s.tx((t) => t.putMapUnit(u));
+    await s.tx((t) => t.putMapUnit({ ...u, name: 'Bench' }));
+    await s.close();
+    const again = await open(k);
+    expect(await again.tx((t) => t.listMapUnits())).toEqual([{ ...u, name: 'Bench' }]);
+    await again.tx((t) => t.deleteMapUnit('m1'));
+    expect(await again.tx((t) => t.listMapUnits())).toEqual([]);
+  });
+
   it('upgrades a database made before parts could be reserved, keeping what is in it', async () => {
     const s = await empty(k);
     const p = part();
     await s.tx((t) => t.putPart(p));
     if (k.id !== 'json') {
-      await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { await q('DROP TABLE pb_reservations'); await q('UPDATE pb_meta SET version = 1'); });
+      await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { await q('DROP TABLE pb_reservations'); await q('DROP TABLE pb_map_units'); await q('UPDATE pb_meta SET version = 1'); });
     }
     await s.close();
     const again = await open(k);
@@ -195,7 +207,7 @@ describe.each(KINDS)('$name', (k) => {
 
   it('can be set up by two copies starting together, and refuses a newer format', async () => {
     const raw = async (sql: string[]) => { const s = await openStore(k.id, k.options, dir); await (s as unknown as { driver: { tx: (m: string, f: (q: (s: string) => Promise<unknown>) => Promise<void>) => Promise<void> } }).driver.tx('write', async (q) => { for (const x of sql) await q(x); }); await s.close(); };
-    await raw(['pb_parts', 'pb_projects', 'pb_allocations', 'pb_reservations', 'pb_movements', 'pb_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
+    await raw(['pb_parts', 'pb_projects', 'pb_allocations', 'pb_reservations', 'pb_movements', 'pb_map_units', 'pb_meta'].map((t) => `DROP TABLE IF EXISTS ${t}`));
     const both = [await openStore(k.id, k.options, dir), await openStore(k.id, k.options, dir)];
     opened.push(...both);
     await Promise.all(both.map((s) => s.init()));

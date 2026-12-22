@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { Store, StoreTx } from './adapters.js';
 import {
   AppError, CATEGORIES,
-  type Allocation, type AppEvent, type Category, type Facets, type ModelRef, type Movement, type MovementKind,
+  type Allocation, type AppEvent, type Category, type Facets, type MapSpot, type MapUnit, type MapUnitInput, type ModelRef, type Movement, type MovementKind,
   type Part, type PartDetail, type PartInput, type PartPatch, type PartQuery, type PartView, type Project,
   type ProjectDetail, type ProjectInput, type ProjectView, type Reservation, type Snapshot, type Summary,
 } from './types.js';
 import { matches, type Existing, type Receipt, type Received, type ShipmentLine } from './shipments.js';
+
+const MAX_UNITS = 60, MAX_SPOTS = 200;
 
 export interface Who { actor: string }
 export interface MoveArgs { quantity?: number; projectId?: string | null; note?: string }
@@ -558,9 +560,73 @@ export class InventoryService {
     this.emit({ type: 'project.deleted', projectId: id, name: detail.name });
   }
 
+  /* ---- shop map ---- */
+  mapUnits(): Promise<MapUnit[]> { return this.store.tx((t) => t.listMapUnits(), { readonly: true }); }
+  private spots(list: NonNullable<MapUnitInput['spots']>): MapSpot[] {
+    if (list.length > MAX_SPOTS) throw new AppError('invalid', `One unit can hold ${MAX_SPOTS} shelves. Add another unit for the rest.`);
+    const unit = (n: number, min = 0) => Math.min(1, Math.max(min, Math.round((Number(n) || 0) * 10_000) / 10_000));
+    const seen = new Set<string>();
+    return list.map((s) => {
+      const shelf = text(s.shelf, 80), bucket = text(s.bucket, 80);
+      if (!shelf && !bucket) throw new AppError('invalid', 'Every box on the map needs a shelf or a bucket name.');
+      const w = unit(s.w, 0.02), h = unit(s.h, 0.02);
+      const id = s.id && !seen.has(s.id) ? s.id : randomUUID();
+      seen.add(id);
+      return { id, shelf, bucket, w, h, x: Math.min(unit(s.x), 1 - w), y: Math.min(unit(s.y), 1 - h) };
+    });
+  }
+  private unitName(v: unknown) {
+    const name = text(v, 80);
+    if (!name) throw new AppError('invalid', 'Give it a name, such as "Garage rack".');
+    return name;
+  }
+  private aspect(v: number) { return Math.min(4, Math.max(0.25, Number(v) || 1)); }
+  private async mustUnit(t: StoreTx, id: string) {
+    const u = (await t.listMapUnits()).find((x) => x.id === id);
+    if (!u) throw new AppError('not_found', 'That part of the map is gone.');
+    return u;
+  }
+  async createMapUnit(i: MapUnitInput): Promise<MapUnit> {
+    const at = now();
+    const u: MapUnit = { id: randomUUID(), name: this.unitName(i.name), imageKey: null, aspect: this.aspect(i.aspect ?? 1), spots: this.spots(i.spots ?? []), createdAt: at, updatedAt: at };
+    await this.store.tx(async (t) => {
+      if ((await t.listMapUnits()).length >= MAX_UNITS) throw new AppError('invalid', `The map can hold ${MAX_UNITS} units.`);
+      await t.putMapUnit(u);
+    });
+    this.emit({ type: 'map.updated' });
+    return u;
+  }
+  async updateMapUnit(id: string, patch: Partial<MapUnitInput>): Promise<MapUnit> {
+    const u = await this.store.tx(async (t) => {
+      const old = await this.mustUnit(t, id);
+      const u: MapUnit = { ...old, ...(patch.name !== undefined && { name: this.unitName(patch.name) }), ...(patch.aspect !== undefined && { aspect: this.aspect(patch.aspect) }), ...(patch.spots && { spots: this.spots(patch.spots) }), updatedAt: now() };
+      await t.putMapUnit(u);
+      return u;
+    });
+    this.emit({ type: 'map.updated' });
+    return u;
+  }
+  /** Returns the photo that is no longer used, if any. */
+  async setMapImage(id: string, imageKey: string | null): Promise<{ unit: MapUnit; orphan: string[] }> {
+    const r = await this.store.tx(async (t) => {
+      const old = await this.mustUnit(t, id);
+      const unit: MapUnit = { ...old, imageKey, updatedAt: now() };
+      await t.putMapUnit(unit);
+      return { unit, orphan: old.imageKey && old.imageKey !== imageKey ? [old.imageKey] : [] };
+    });
+    this.emit({ type: 'map.updated' });
+    return r;
+  }
+  /** Returns blob keys to delete. Parts keep their shelf names. */
+  async deleteMapUnit(id: string): Promise<string[]> {
+    const u = await this.store.tx(async (t) => { const u = await this.mustUnit(t, id); await t.deleteMapUnit(id); return u; });
+    this.emit({ type: 'map.updated' });
+    return u.imageKey ? [u.imageKey] : [];
+  }
+
   /* ---- backup ---- */
   exportAll(): Promise<Snapshot> {
-    return this.store.tx(async (t) => ({ format: 'putback' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), reservations: await t.listReservations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse() }), { readonly: true });
+    return this.store.tx(async (t) => ({ format: 'putback' as const, version: 1 as const, exportedAt: now(), parts: await t.listParts(), projects: await t.listProjects(), allocations: await t.listAllocations(), reservations: await t.listReservations(), movements: (await t.listMovements({ limit: 1_000_000 })).reverse(), ...(await t.listMapUnits().then((u) => u.length ? { mapUnits: u } : {})) }), { readonly: true });
   }
   /** Replaces everything. */
   async restore(s: Snapshot) {
@@ -577,6 +643,7 @@ export async function writeSnapshot(store: Store, s: Snapshot) {
     for (const p of s.parts) await t.putPart(p);
     for (const a of s.allocations) await t.putAllocation(a);
     for (const r of s.reservations ?? []) await t.putReservation(r);
+    for (const u of s.mapUnits ?? []) await t.putMapUnit(u);
     for (const m of s.movements) await t.addMovement(m);
   });
 }

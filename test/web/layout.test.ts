@@ -24,7 +24,7 @@ describe.each(SETS)('$label', ({ parts, long, reserve }) => {
       const part = (await mock.service.listParts()).find((p) => !reserve || p.reserved > 0)?.id;
       const bad: Record<string, string[]> = {};
       const look = async (label: string, root?: string) => { await page.waitForTimeout(150); const p = await problems(page, root); if (p.length) bad[label] = p.slice(0, 6); };
-      const views = ['/', '/find', '/find?q=zzz&status=low', '/projects', ...(project ? [`/projects/${project}`] : []), '/setup', '/setup/features', '/setup/storage', '/setup/catalogs', '/setup/apps', '/setup/data'];
+      const views = ['/', '/map', '/find', '/find?q=zzz&status=low', '/projects', ...(project ? [`/projects/${project}`] : []), '/setup', '/setup/appearance', '/setup/features', '/setup/storage', '/setup/catalogs', '/setup/apps', '/setup/data'];
       for (const v of views) { await page.goto(mock.url + v); await page.locator('main > *').first().waitFor(); await look(v.replace(project ?? '-', ':id')); }
       await page.goto(mock.url);
       const next = page.getByRole('button', { name: 'Next page' });
@@ -36,15 +36,18 @@ describe.each(SETS)('$label', ({ parts, long, reserve }) => {
   }, 90_000);
 });
 
-const larger = (page: Page) => page.addInitScript(() => localStorage.setItem('putback-text', 'large'));
+// the settings from Appearance that change how much room things need
+const LOOKS = { 'larger text': { text: 'large' }, 'the largest text, round corners and big drawers': { text: 'xlarge', corners: 'round', drawers: 'big' }, 'small text and more drawers per page': { text: 'small', drawers: 'small' } };
+const wear = (page: Page, { text, ...look }: Record<string, string>) => page.addInitScript(([t, l]) => { localStorage.setItem('putback-text', t!); localStorage.setItem('putback-look', l!); }, [text!, JSON.stringify(look)]);
 
-it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s with larger text', async (size) => {
+describe.each(Object.entries(LOOKS))('with %s', (_, look) => {
+  it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s', async (size) => {
   const mock = await app.mock({ parts: 45, long: true });
   const { page, errors } = await app.page(size);
   try {
-    await larger(page);
+    await wear(page, look);
     const bad: Record<string, string[]> = {};
-    for (const v of ['/', '/find', '/projects', '/setup', '/setup/features', '/setup/storage', '/setup/data']) {
+    for (const v of ['/', '/find', '/projects', '/setup', '/setup/appearance', '/setup/features', '/setup/storage', '/setup/data']) {
       await page.goto(mock.url + v); await page.locator('main > *').first().waitFor(); await page.waitForTimeout(150);
       const p = await problems(page); if (p.length) bad[v] = p.slice(0, 6);
     }
@@ -54,6 +57,7 @@ it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s with larger text'
     expect(errors).toEqual([]);
   } finally { await page.close(); await mock.stop(); }
 }, 90_000);
+});
 
 it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('first run fits %s', async (size) => {
   const mock = await app.mock({ setupDone: false });
@@ -62,6 +66,8 @@ it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('first run fits %s', async
   await page.getByRole('button', { name: 'Open the wall' }).waitFor();
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Larger' }).click();
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Largest' }).click();
   expect(await problems(page)).toEqual([]);
   await page.getByRole('button', { name: 'Choose features and storage' }).click();
   expect(await problems(page)).toEqual([]);
@@ -80,3 +86,46 @@ it('shortens a long shelf name over a single drawer', async () => {
     expect(r.right).toBeLessThanOrEqual(r.ledge); expect(r.right).toBeLessThanOrEqual(r.screen); expect(r.dots).toBe('ellipsis');
   } finally { await page.close(); await mock.stop(); }
 }, 30_000);
+
+describe.each(['normal', 'xlarge'])('station mode with %s text', (text) => {
+  it.each(Object.keys(SIZES) as (keyof typeof SIZES)[])('fits %s', async (size) => {
+    const mock = await app.mock({ parts: 45, long: true });
+    const { page, errors } = await app.page(size);
+    try {
+      await wear(page, { text });
+      const bad: Record<string, string[]> = {};
+      for (const v of ['/?station', '/find', '/projects']) {
+        await page.goto(mock.url + v);
+        await page.locator('.station-clock').waitFor();
+        await page.locator('main > *').first().waitFor();
+        await page.waitForTimeout(300);
+        const p = await problems(page);
+        if (p.length) bad[v] = p.slice(0, 6);
+      }
+      expect(bad).toEqual({});
+      expect(errors).toEqual([]);
+    } finally { await page.close(); await mock.stop(); }
+  }, 90_000);
+});
+
+describe('station mode', () => {
+  it('starts from the header, shows who changed what, and can be left', async () => {
+    const mock = await app.mock({ parts: 45 });
+    const { page, errors } = await app.page('1920x1080');
+    try {
+      await page.goto(mock.url);
+      await page.getByRole('button', { name: 'Station mode' }).click();
+      await page.locator('.station-clock').waitFor();
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+      const part = (await mock.service.listParts()).find((p) => p.available > 2)!;
+      await mock.service.usePart(part.id, { quantity: 1 }, { actor: 'Claude' });
+      await page.locator('.station-news button').waitFor();
+      expect(await page.locator('.station-news').textContent()).toContain(part.name);
+      await page.getByRole('button', { name: 'Leave station mode' }).click();
+      await page.locator('.station-clock').waitFor({ state: 'detached' });
+      await page.reload();
+      await page.getByRole('button', { name: 'Station mode' }).waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); await mock.stop(); }
+  }, 60_000);
+});

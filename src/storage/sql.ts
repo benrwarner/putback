@@ -1,5 +1,5 @@
 import type { Store, StoreTx } from '../core/adapters.js';
-import { AppError, type Allocation, type Movement, type Part, type Project, type Reservation } from '../core/types.js';
+import { AppError, type Allocation, type MapUnit, type Movement, type Part, type Project, type Reservation } from '../core/types.js';
 import { isConnectionError } from './util.js';
 
 export type Row = Record<string, unknown>;
@@ -45,6 +45,7 @@ const MIGRATIONS: ((t: (typeof TYPES)[Dialect]) => string[])[] = [
     'CREATE INDEX pb_reservations_part ON pb_reservations (part_id)',
     'CREATE INDEX pb_reservations_project ON pb_reservations (project_id)',
   ],
+  (t) => [`CREATE TABLE IF NOT EXISTS pb_map_units (id ${t.id} NOT NULL PRIMARY KEY, created_at ${t.at} NOT NULL, data ${t.text} NOT NULL)${t.end}`],
 ];
 
 const COLUMNS = {
@@ -52,6 +53,7 @@ const COLUMNS = {
   pb_projects: ['id', 'name', 'status', 'created_at', 'updated_at', 'data'],
   pb_allocations: ['id', 'part_id', 'project_id', 'quantity', 'updated_at'],
   pb_reservations: ['id', 'part_id', 'project_id', 'quantity', 'actor', 'updated_at'],
+  pb_map_units: ['id', 'created_at', 'data'],
   pb_movements: ['id', 'at', 'kind', 'part_id', 'part_name', 'project_id', 'project_name', 'quantity', 'actor', 'note'],
 } as const;
 type Table = keyof typeof COLUMNS;
@@ -62,6 +64,8 @@ const partRow = ({ id, name, category, partNumber, shelf, bucket, quantity, lowA
 const toPart = (r: Row): Part => ({ ...JSON.parse(r.data as string), id: r.id, name: r.name, category: r.category, partNumber: r.part_number, shelf: r.shelf, bucket: r.bucket, quantity: Number(r.quantity), lowAt: Number(r.low_at), createdAt: r.created_at, updatedAt: r.updated_at });
 const projectRow = ({ id, name, status, createdAt, updatedAt, ...rest }: Project) => [id, name, status, createdAt, updatedAt, JSON.stringify(rest)];
 const toProject = (r: Row): Project => ({ ...JSON.parse(r.data as string), id: r.id, name: r.name, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
+const mapRow = ({ id, createdAt, ...rest }: MapUnit) => [id, createdAt, JSON.stringify(rest)];
+const toMapUnit = (r: Row): MapUnit => ({ ...JSON.parse(r.data as string), id: r.id, createdAt: r.created_at });
 const toAllocation = (r: Row) => ({ id: r.id, partId: r.part_id, projectId: r.project_id, quantity: Number(r.quantity), updatedAt: r.updated_at }) as Allocation;
 const toReservation = (r: Row) => ({ id: r.id, partId: r.part_id, projectId: r.project_id, quantity: Number(r.quantity), actor: r.actor, updatedAt: r.updated_at }) as Reservation;
 const toMovement = (r: Row) => ({ id: r.id, at: r.at, kind: r.kind, partId: r.part_id, partName: r.part_name, projectId: r.project_id, projectName: r.project_name, quantity: Number(r.quantity), actor: r.actor, note: r.note }) as Movement;
@@ -124,6 +128,10 @@ class SqlTx implements StoreTx {
   }
   putReservation(r: Reservation) { return this.write('pb_reservations', [r.id, r.partId, r.projectId, r.quantity, r.actor, r.updatedAt]); }
   async deleteReservation(id: string) { await this.run('DELETE FROM pb_reservations WHERE id = ?', [id]); }
+
+  async listMapUnits() { return (await this.run('SELECT * FROM pb_map_units ORDER BY created_at, id')).map(toMapUnit); }
+  putMapUnit(u: MapUnit) { return this.write('pb_map_units', mapRow(u)); }
+  async deleteMapUnit(id: string) { await this.run('DELETE FROM pb_map_units WHERE id = ?', [id]); }
 
   addMovement(m: Movement) { return this.write('pb_movements', [m.id, m.at, m.kind, m.partId, m.partName, m.projectId, m.projectName, m.quantity, m.actor, m.note]); }
   async listMovements(f: { partId?: string; projectId?: string; limit?: number } = {}) {

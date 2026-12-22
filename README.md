@@ -4,7 +4,7 @@
 
 **Every part you own on one screen, and an MCP server so your AI agent can take a part, put it back and tell you where it is.**
 
-[**Try the demo**](https://putback.space/demo/) in your browser, with sample parts and nothing to install. [Website](https://putback.space)
+[**Try the demo**](https://putback.space/demo/) in your browser, with sample parts and nothing to install. [Website](https://putback.space) · [Documentation](https://docs.putback.space)
 
 [![Tests](https://github.com/benrwarner/putback/actions/workflows/image.yml/badge.svg)](https://github.com/benrwarner/putback/actions/workflows/image.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-1D6FA5)](LICENSE)
@@ -18,7 +18,8 @@
 
 You have an ESP32 somewhere. Maybe it is in the drawer, maybe it is in the weather station you never finished. putback keeps count of both, and you can update it by telling your agent "I'm grabbing two ESP32s for the weather station".
 
-- **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV.
+- **A wall, not a table.** Drawers sit by shelf and bucket and show how full they are. The main screens never scroll, so it works on a wall tablet or a TV. Station mode fills the screen and turns it into a board with a clock.
+- **A map of your shop.** Photograph a rack and tap each shelf, or start from a plain drawing made from your shelf names. Open a part and its shelf lights up, and your agent says where it is in words.
 - **Made for agents.** 22 MCP tools that take plain names. When a name is ambiguous, the agent gets the options back instead of a guess.
 - **Holds parts for a plan.** While your agent works out a build with you, it reserves the parts so they are not promised twice. They stay in the drawer until you start building.
 - **Knows which project has what.** Parts in a project still count as yours. When a build is done, tell your agent and it puts each part back in its own drawer.
@@ -130,7 +131,6 @@ Check the online catalogs from your own network: `npx tsx test/catalog/live.ts C
 
 ## Roadmap
 
-- **Map your storage space.** Lay out your real shelves, cabinets and buckets, so the wall matches the room and you can see where a part is.
 - **Better storage filters.** Change how filtering by shelf and bucket works.
 - **A cart.** Shop your own inventory for a project: browse, add parts to the cart, then take everything out in one go.
 - **Optional cloud storage and cloud MCP access.** Keep your parts with us instead of on your own disk, or give your agent an address that works from anywhere. The whole setup stays open source and self-hostable.

@@ -296,3 +296,13 @@ describe('planning a build', () => {
     expect((await run('release_parts', { project: 'plant waterer' })).text).toContain('Nothing is reserved');
   });
 });
+
+describe('the shop map', () => {
+  it('says where a shelf is, when it has been drawn', async () => {
+    const before = await run('get_part', { part: 'SG90' });
+    expect(before.text).not.toContain('map');
+    await service.createMapUnit({ name: 'Garage rack', spots: [{ shelf: '2', bucket: '', x: 0, y: 0, w: 1, h: 0.2 }, { shelf: '1', bucket: '', x: 0, y: 0.5, w: 1, h: 0.2 }] });
+    expect((await run('get_part', { part: 'SG90' })).text).toContain('On the shop map: Garage rack, second from the top.');
+    expect((await run('find_parts', { query: 'SG90' })).text).toContain('(on the map: Garage rack, second from the top)');
+  });
+});

@@ -10,6 +10,7 @@ export async function syncSubscription(stripe: Stripe, db: Store, id: string): P
   if (app !== 'putback') return []; // something else sold on the same Stripe account
 
   const account = accountId ? await db.account(accountId) : null;
+  if (!account && accountId && (await db.deleted(accountId))) return [];
   // Thrown, so Stripe sends the event again
   if (!account) throw new Error(`subscription ${id} names an account that is not saved`);
 

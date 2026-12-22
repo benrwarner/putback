@@ -12,7 +12,7 @@ import { checkSnapshot, parse, snapshot } from './schemas.js';
 export const MAX_ZIP = 512 * 1024 * 1024;
 const MB = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
-export const fileKeys = (s: Snapshot) => [...new Set([...s.parts.flatMap((p) => [p.imageKey, p.model?.key]), ...s.projects.map((p) => p.imageKey)].filter((k): k is string => !!k))];
+export const fileKeys = (s: Snapshot) => [...new Set([...s.parts.flatMap((p) => [p.imageKey, p.model?.key]), ...s.projects.map((p) => p.imageKey), ...(s.mapUnits ?? []).map((u) => u.imageKey)].filter((k): k is string => !!k))];
 
 /** An inventory somewhere: here, in the cloud, or unpacked from a zip. */
 export interface Source { snapshot: Snapshot; file(key: string): Promise<Uint8Array | null> }

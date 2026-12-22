@@ -14,7 +14,7 @@ let env: Env;
 
 /** Stands in for Stripe's API. Signature checking is the real SDK. */
 function fakeStripe() {
-  const sessions = new Map<string, any>(), subs = new Map<string, any>(), keys = new Map<string, any>();
+  const sessions = new Map<string, any>(), subs = new Map<string, any>(), keys = new Map<string, any>(), customers = new Map<string, string>();
   const calls: any[] = [];
   let n = 0, broken = false;
   const api = {
@@ -33,7 +33,12 @@ function fakeStripe() {
       retrieve: async (id: string) => { if (!sessions.has(id)) throw new Error('no such session'); return sessions.get(id); },
       expire: async (id: string) => Object.assign(sessions.get(id), { status: 'expired' }),
     } },
-    subscriptions: { retrieve: async (id: string) => structuredClone(subs.get(id)) },
+    subscriptions: {
+      retrieve: async (id: string) => structuredClone(subs.get(id)),
+      cancel: async (id: string) => Object.assign(subs.get(id), { status: 'canceled' }),
+      list: async function* ({ customer }: any) { for (const s of subs.values()) if (s.customer === customer) yield structuredClone(s); },
+    },
+    customers: { update: async (id: string, p: any) => { customers.set(id, p.email); } },
     billingPortal: { sessions: { create: async (p: any) => ({ url: `https://portal.test/${p.customer}` }) } },
     prices: { retrieve: async () => ({ unit_amount: 300, currency: 'usd', recurring: { interval: 'month' } }) },
   };
@@ -45,7 +50,7 @@ function fakeStripe() {
     Object.assign(s, { status: 'complete', subscription: id });
     return id;
   };
-  return { api: api as unknown as Stripe, sessions, subs, calls, pay, break: (v: boolean) => { broken = v; } };
+  return { api: api as unknown as Stripe, sessions, subs, customers, calls, pay, break: (v: boolean) => { broken = v; } };
 }
 let fake: ReturnType<typeof fakeStripe>;
 
@@ -55,16 +60,24 @@ const mail = {
   binding: { send: async (m: any) => { if (mail.fail) throw new Error('no such domain'); mail.sent.push(m); return { messageId: 'm' }; } } as unknown as SendEmail,
 };
 
+const cloud = {
+  purged: [] as string[],
+  fail: false,
+  binding: { purge: async (id: string) => { if (cloud.fail) throw new Error('storage is down'); cloud.purged.push(id); } },
+};
+
 beforeAll(async () => {
   proxy = await getPlatformProxy<Env>({ persist: false });
-  for (const file of ['0001_billing.sql', '0002_accounts.sql', '0003_oauth.sql'])
+  for (const file of ['0001_billing.sql', '0002_accounts.sql', '0003_oauth.sql', '0004_manage_account.sql'])
     for (const sql of readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8').replace(/--.*$/gm, '').split(';'))
       if (sql.trim()) await proxy.env.DB.prepare(sql).run();
 });
 afterAll(() => proxy.dispose());
 beforeEach(async () => {
-  for (const t of ['events', 'subscriptions', 'checkouts', 'login_links', 'sessions', 'tokens', 'oauth_codes', 'oauth_clients', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
-  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRICE_CLOUD: 'price_cloud', EMAIL: mail.binding, EMAIL_FROM: 'sign-in@billing.test' };
+  for (const t of ['events', 'subscriptions', 'checkouts', 'login_links', 'sessions', 'tokens', 'oauth_codes', 'oauth_clients', 'deleted_accounts', 'accounts']) await proxy.env.DB.prepare(`DELETE FROM ${t}`).run();
+  env = { DB: proxy.env.DB, STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRICE_CLOUD: 'price_cloud', EMAIL: mail.binding, EMAIL_FROM: 'sign-in@billing.test', CLOUD: cloud.binding };
+  cloud.purged.length = 0;
+  cloud.fail = false;
   mail.sent.length = 0;
   mail.fail = false;
   fake = fakeStripe();
@@ -382,5 +395,106 @@ describe('apps that sign in with OAuth', () => {
     const client = await register('http://localhost/callback'), cookie = await signIn();
     const r = await call(`/oauth/authorize?${new URLSearchParams(ask(client, 'http://localhost:4123/callback'))}`, { headers: { cookie } });
     expect(await r.text()).toContain('program on this computer');
+  });
+});
+
+const confirmToken = () => linkIn(mail.sent.at(-1)!).searchParams.get('token')!;
+
+describe('changing the email address', () => {
+  it('moves the account once the new address confirms, and ends other sessions', async () => {
+    const here = await signIn('old@example.com'), there = await signIn('old@example.com');
+    await post('/signin', { email: 'old@example.com' });
+    const stale = confirmToken();
+    await post('/account/email', { email: 'New@Example.com' }, here);
+    expect(mail.sent.at(-1)!.to).toBe('new@example.com');
+    const token = confirmToken();
+    expect(await (await call(`/account/confirm?token=${token}`, { headers: { cookie: here } })).text()).toContain('new@example.com');
+    expect((await post('/account/confirm', { token }, here)).status).toBe(200);
+    expect(await account(here)).toContain('Signed in as new@example.com');
+    expect((await call('/account', { headers: { cookie: there } })).status).toBe(303);
+    expect((await post('/signin/verify', { token: stale })).status).toBe(400);
+    expect(mail.sent.at(-1)!.to).toBe('old@example.com');
+    expect(await rows('SELECT * FROM accounts')).toHaveLength(1);
+  });
+  it('can only be confirmed by that account, and is never a sign-in link', async () => {
+    const mine = await signIn('me@example.com'), other = await signIn('other@example.com');
+    await post('/account/email', { email: 'typo@example.com' }, mine);
+    const token = confirmToken();
+    expect((await post('/account/confirm', { token })).status).toBe(401);
+    expect((await post('/account/confirm', { token }, other)).status).toBe(400);
+    expect((await post('/signin/verify', { token })).status).toBe(400);
+    expect((await post('/account/confirm', { token }, mine, 'https://evil.test')).status).toBe(403);
+    expect((await post('/account/confirm', { token }, mine)).status).toBe(200);
+  });
+  it('does not take over an address that has an account', async () => {
+    await signIn('taken@example.com');
+    const mine = await signIn('me@example.com');
+    await post('/account/email', { email: 'taken@example.com' }, mine);
+    expect((await post('/account/confirm', { token: confirmToken() }, mine)).status).toBe(409);
+    expect(await account(mine)).toContain('me@example.com');
+  });
+  it('tells Stripe', async () => {
+    const a = await subscribe('cloud');
+    fake.pay(a.session);
+    await deliver('checkout.session.completed', fake.sessions.get(a.session));
+    await post('/account/email', { email: 'moved@example.com' }, a.cookie);
+    await post('/account/confirm', { token: confirmToken() }, a.cookie);
+    expect([...fake.customers.values()]).toEqual(['moved@example.com']);
+  });
+});
+
+describe('deleting an account', () => {
+  async function ask(cookie: string) {
+    await post('/account/delete', {}, cookie);
+    return confirmToken();
+  }
+  const left = async () => (await rows(`SELECT (SELECT COUNT(*) FROM accounts) + (SELECT COUNT(*) FROM subscriptions) + (SELECT COUNT(*) FROM checkouts)
+    + (SELECT COUNT(*) FROM tokens) + (SELECT COUNT(*) FROM sessions) + (SELECT COUNT(*) FROM login_links) AS n`))[0].n;
+
+  it('cancels, erases and forgets, and accepts Stripe\u2019s late events', async () => {
+    const a = await subscribe('cloud');
+    const id = fake.pay(a.session);
+    await deliver('checkout.session.completed', fake.sessions.get(a.session));
+    await post('/tokens', { name: 'x' }, a.cookie);
+    const [{ id: account_id }] = await rows('SELECT id FROM accounts');
+    const token = await ask(a.cookie);
+    expect(fake.subs.get(id).status).toBe('active');
+    const r = await post('/account/confirm', { token }, a.cookie);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(fake.subs.get(id).status).toBe('canceled');
+    expect(cloud.purged).toEqual([account_id]);
+    expect(await left()).toBe(0);
+    expect((await deliver('customer.subscription.deleted', { id })).status).toBe(200);
+  });
+  it('cancels a payment our database has not heard of, and closes an unpaid checkout', async () => {
+    const paid = await subscribe('cloud');
+    const id = fake.pay(paid.session);
+    await post('/account/confirm', { token: await ask(paid.cookie) }, paid.cookie);
+    expect(fake.subs.get(id).status).toBe('canceled');
+    const unpaid = await subscribe('cloud');
+    await post('/account/confirm', { token: await ask(unpaid.cookie) }, unpaid.cookie);
+    expect(fake.sessions.get(unpaid.session).status).toBe('expired');
+  });
+  it('leaves other accounts alone', async () => {
+    const mine = await signIn(), theirs = await signIn();
+    await post('/account/confirm', { token: await ask(mine) }, mine);
+    expect((await call('/account', { headers: { cookie: theirs } })).status).toBe(200);
+    expect(await rows('SELECT * FROM accounts')).toHaveLength(1);
+  });
+  it('can be repeated when erasing the data fails', async () => {
+    const cookie = await signIn('retry@example.com');
+    cloud.fail = true;
+    expect((await post('/account/confirm', { token: await ask(cookie) }, cookie)).status).toBe(502);
+    expect(await rows('SELECT * FROM accounts')).toHaveLength(1);
+    cloud.fail = false;
+    const again = await signIn('retry@example.com');
+    expect((await post('/account/confirm', { token: await ask(again) }, again)).status).toBe(200);
+    expect(await left()).toBe(0);
+  });
+  it('is closed when the hosted data cannot be reached', async () => {
+    const cookie = await signIn();
+    delete env.CLOUD;
+    expect((await post('/account/delete', {}, cookie)).status).toBe(503);
   });
 });

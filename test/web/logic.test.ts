@@ -6,6 +6,7 @@ import { seed } from '../../web/dev/seed';
 import { fitRows, layoutWall, packRows, type Shelf } from '../../web/src/lib/fit';
 import { place, short } from '../../web/src/lib/labels';
 import { inside } from '../../web/src/lib/route';
+import { ACCENTS, textOn } from '../../web/src/lib/theme';
 import { filterParts, type Filters } from '../../web/src/lib/search';
 import { layoutBar } from '../../web/src/views/Metrics';
 
@@ -78,10 +79,25 @@ describe('contrast', () => {
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number]; return (x + 0.05) / (y + 0.05); };
   const TEXT = [['ink', 'cabinet'], ['ink', 'front'], ['ink', 'stock'], ['ink', 'line'], ['ink', 'hole'], ['quiet', 'cabinet'], ['quiet', 'front'], ['quiet', 'hole'], ['on-use', 'use'], ['on-tape', 'tape'], ['on-out', 'out'], ['out', 'cabinet'], ['out', 'front'], ['cabinet', 'ink']] as const;
   const EDGES = [['edge', 'cabinet'], ['edge', 'front'], ['use', 'cabinet'], ['use', 'front'], ['use', 'stock']] as const;
-  it.each([['light', light], ['dark', dark]] as const)('%s theme meets AA', (_n, t) => {
+  // every colour set, laid over the theme it belongs to, the way the page applies them
+  const sets = ['warm', 'forest', 'contrast'].flatMap((name) => ([['light', light], ['dark', dark]] as const).map(([mode, base]) => {
+    const at = css.indexOf(`:root[data-colours=${name}][data-theme=${mode}]`);
+    expect(at).toBeGreaterThan(0);
+    return [`${name} ${mode}`, { ...base, ...tokens(css.slice(at, css.indexOf('}', at))) }] as const;
+  }));
+  it.each([['light', light], ['dark', dark], ...sets] as const)('%s theme meets AA', (_n, t) => {
     const bad = [...TEXT.map((p) => [...p, 4.5] as const), ...EDGES.map((p) => [...p, 3] as const)].map(([a, b, min]) => ({ pair: `${a} on ${b}`, ratio: +ratio(t[a]!, t[b]!).toFixed(2), min })).filter((x) => x.ratio < x.min);
     expect(bad).toEqual([]);
   });
+});
+
+it('keeps the words on any button colour readable', () => {
+  const lum = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number]; return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const steps = [0, 51, 102, 119, 136, 153, 204, 255].map((n) => n.toString(16).padStart(2, '0'));
+  for (const colour of [...Object.values(ACCENTS), ...steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)))]) {
+    const [x, y] = [lum(colour), lum(textOn(colour))].sort((p, q) => q - p) as [number, number];
+    expect((x + 0.05) / (y + 0.05), colour).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 it('reads its own path wherever it is served from', () => {

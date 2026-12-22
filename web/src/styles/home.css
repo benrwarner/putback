@@ -1,0 +1,50 @@
+/* the signed-in front page and account: large, glanceable, and nothing scrolls on the front page */
+.home { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.quick { display: flex; gap: 10px; flex: none; }
+.quick .btn { flex: 1; }
+.panels { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--front); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 10px 12px; gap: 6px; overflow: hidden; }
+.panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--touch); flex: none; }
+.panel > header h2 { min-width: 0; }
+.panel > header .btn { padding: 0 8px; }
+.panel-body { flex: 1; min-height: 0; overflow: hidden; }
+.panel-body li { display: flex; border-top: 1px solid var(--line); }
+.panel-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+button.panel-row:hover strong, a.panel-row:hover strong { text-decoration: underline; }
+.panel-row:focus-visible { outline-offset: -3px; }
+.panel-row .pic { width: 34px; height: 34px; }
+.panel-row > span:not(.panel-n, .pic), .panel-row > a { flex: 1; min-width: 0; display: grid; line-height: 1.25; text-decoration: none; }
+.panel-row > a { align-content: center; min-height: 44px; }
+.panel-row small { color: var(--quiet); }
+.panel-n { white-space: nowrap; font-weight: 600; }
+.panel-n b { font-size: 1.5rem; font-weight: 800; font-stretch: 116%; }
+.panel-n.is-out { color: var(--out); }
+.panel-more { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-weight: 600; color: var(--quiet); }
+.panel-empty { display: grid; gap: 12px; justify-items: start; color: var(--quiet); border-top: 1px solid var(--line); padding-top: 10px; }
+.panel-empty .btn { color: var(--on-accent); }
+
+.start { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 20px; justify-content: safe center; width: min(1100px, 100%); margin: 0 auto; }
+.start > * { flex: none; }
+.start h1 { font-size: 2.2rem; font-weight: 800; font-stretch: 116%; }
+.start-ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.start-ways li { display: flex; flex-direction: column; gap: 10px; background: var(--front); border: 1.5px solid var(--edge); border-radius: var(--radius); padding: 18px; }
+.start-ways p { flex: 1; }
+
+.acct-list li { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.acct-list li > span { flex: 1; min-width: 12rem; display: grid; }
+.acct-list small { color: var(--quiet); }
+.steps { margin: 0; padding-left: 1.3em; max-width: 65ch; }
+.account .setup-nav { grid-template-rows: max-content; }
+
+@media (max-width: 1199px) { .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .start-ways { grid-template-columns: 1fr; } .start { justify-content: flex-start; } }
+@media (max-width: 699px) {
+  .home { gap: 10px; }
+  .quick { gap: 6px; }
+  .quick .btn { padding: 0 6px; font-size: 1rem; min-height: 46px; }
+  .panels { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .home > .choice { width: 100%; }
+  .home > .choice button { padding: 0 4px; font-size: .9rem; }
+  .start h1 { font-size: 1.7rem; }
+}
+@media (max-height: 760px) { .home { gap: 10px; } .quick .btn { min-height: 44px; font-size: 1rem; } }

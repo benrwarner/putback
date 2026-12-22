@@ -126,6 +126,18 @@ export interface PartQuery {
   sort?: 'name' | 'available' | 'quantity' | 'updated' | 'location';
 }
 
+/* ---- the shop map: where each shelf is, drawn on a photo or a plain shape ---- */
+/** A box on a unit that stands for a shelf, or for one bucket on it. Sizes are fractions (0 to 1) of the unit's picture. */
+export interface MapSpot { id: string; shelf: string; /** '' = the whole shelf */ bucket: string; x: number; y: number; w: number; h: number }
+/** One thing in the room: a rack, a cabinet, a wall. */
+export interface MapUnit {
+  id: string; name: string;
+  /** A photo of it; null = a plain drawing */ imageKey: string | null;
+  /** width / height of the drawing, used when there is no photo */ aspect: number;
+  spots: MapSpot[]; createdAt: string; updatedAt: string;
+}
+export interface MapUnitInput { name: string; aspect?: number; spots?: (Omit<MapSpot, 'id'> & { id?: string })[] }
+
 export type AppEvent =
   | { type: 'movement'; movement: Movement; part: PartView }
   | { type: 'part.created' | 'part.updated'; part: PartView }
@@ -134,6 +146,7 @@ export type AppEvent =
   | { type: 'project.deleted'; projectId: string; name: string }
   /** fires only on the transition into low / out */
   | { type: 'stock.low' | 'stock.out'; part: PartView }
+  | { type: 'map.updated' }
   | { type: 'reset' };
 
 export interface Snapshot {
@@ -141,6 +154,8 @@ export interface Snapshot {
   parts: Part[]; projects: Project[]; allocations: Allocation[]; movements: Movement[];
   /** absent in backups made before parts could be reserved */
   reservations?: Reservation[];
+  /** the shop map; left out when there is none */
+  mapUnits?: MapUnit[];
 }
 
 /** Every error a person or agent can cause. `message` must say what happened and what to do. */

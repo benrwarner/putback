@@ -10,6 +10,10 @@ export interface Env {
   ALLOW_LIVE?: string;
   /** The cloud addresses apps may ask to use. */
   CLOUD_URLS?: string;
+  /** The address people use, served by cloud/, which passes these pages through. */
+  APP_URL?: string;
+  /** The hosted storage Worker's Purge entrypoint. Accounts can only be deleted when it is bound. */
+  CLOUD?: { purge(account: string): Promise<void> };
 }
 
 export const PLANS = {

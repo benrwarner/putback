@@ -1,0 +1,30 @@
+# Asks the hosted services if they are up, from GitHub so that a Cloudflare outage is noticed too.
+# While something is down there is an open issue labelled "uptime", assigned to the repository owner.
+# Addresses: set the repository variables below when the cloud goes live (defaults are in .github/scripts/uptime.mjs).
+# Optional secret PUTBACK_MONITOR_TOKEN: an access token of a spare account, so storage is read too.
+# GitHub runs schedules late when it is busy, and turns them off after 60 days without a commit.
+name: Uptime
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_alert: { description: "Open a test alert", type: boolean, default: false }
+  # A change to the check is tried from GitHub's machines first. It only prints; no issue is touched.
+  pull_request: { paths: [".github/workflows/uptime.yml", ".github/scripts/uptime.mjs"] }
+permissions: { contents: read, issues: write }
+concurrency: { group: uptime }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/scripts/uptime.mjs
+        env:
+          SITE_URL: ${{ vars.PUTBACK_SITE_URL }}
+          BILLING_URL: ${{ vars.PUTBACK_BILLING_URL }}
+          CLOUD_URL: ${{ vars.PUTBACK_CLOUD_URL }}
+          MONITOR_TOKEN: ${{ secrets.PUTBACK_MONITOR_TOKEN }}
+          TEST_ALERT: ${{ inputs.test_alert }}
+          GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}

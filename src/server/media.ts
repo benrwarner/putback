@@ -28,6 +28,15 @@ export abstract class PartMedia {
     await this.removeFiles(r.orphan);
     return r.part;
   }
+  async storeMapImage(ext: string, data: Uint8Array, unitId: string) {
+    const key = newKey('images', ext);
+    const r = await this.withFiles(async (b) => {
+      await b.put(key, data, typeOf(key));
+      try { return await this.service.setMapImage(unitId, key); } catch (e) { await b.delete(key).catch(() => {}); throw e; }
+    });
+    await this.removeFiles(r.orphan);
+    return r.unit;
+  }
   /** Deletes files nothing points at any more. A failure leaves an unused file behind, never a broken part. */
   async removeFiles(keys: string[]) {
     if (!keys.length) return;
@@ -37,7 +46,7 @@ export abstract class PartMedia {
     } catch (e) { this.log.warn(`An unused file could not be deleted: ${message(e)}`); }
   }
   protected fileKeys(): Promise<string[]> {
-    return this.service.getStore().tx(async (t) => [...(await t.listParts()).flatMap((p) => [p.imageKey, p.model?.key]), ...(await t.listProjects()).map((p) => p.imageKey)].filter((k): k is string => !!k), { readonly: true });
+    return this.service.getStore().tx(async (t) => [...(await t.listParts()).flatMap((p) => [p.imageKey, p.model?.key]), ...(await t.listProjects()).map((p) => p.imageKey), ...(await t.listMapUnits()).map((u) => u.imageKey)].filter((k): k is string => !!k), { readonly: true });
   }
 
   /* ---------- catalog and 3D models ---------- */
