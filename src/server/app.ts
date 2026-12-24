@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { compress } from 'hono/compress';
 import { deleteCookie, getCookie } from 'hono/cookie';
 import { homeHost } from './hosts.js';
 import type { Who } from '../core/service.js';
@@ -50,6 +51,9 @@ export function createApp(rt: Runtime, o: { webDir?: string } = {}): Hono<AppEnv
     c.res.headers.set('X-Content-Type-Options', 'nosniff');
     c.res.headers.set('Referrer-Policy', 'same-origin');
   });
+
+  // A long parts list shrinks to about a tenth. The live event stream is left alone.
+  app.use('/api/v1/*', compress());
 
   // Without a token, a website could point its own domain at this address and read the inventory (DNS rebinding).
   // Home addresses always work; a public name has to be the one that was set up.

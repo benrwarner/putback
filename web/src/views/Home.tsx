@@ -20,7 +20,7 @@ export function Home() {
   const tight = useNarrow('(max-width: 899px)');
   const [tab, setTab] = useState<Tab>('lately');
   const moves = useLoad(() => api.movements(40), 'movements');
-  const account = useLoad(() => api.account(), 'account');
+  const account = useLoad(() => api.account(), 'account', { outside: true });
   const writable = app.writable !== false;
   if (!parts.length) return <Start writable={writable} account={account.data} />;
 

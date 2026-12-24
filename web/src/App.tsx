@@ -1,6 +1,7 @@
 import { IconArrowsMaximize, IconFolders, IconHome, IconLayoutGrid, IconMap2, IconPlus, IconSearch, IconSettings, IconUserCircle } from '@tabler/icons-react';
 import { useCallback, useEffect, useState, lazy, Suspense } from 'react';
 import { Busy, Empty, Link, Text, useNarrow } from './components/Bits';
+import { Loading } from './components/Loading';
 import { Toasts } from './components/Toasts';
 import { api, message, onApiState, type AppInfo } from './lib/api';
 import { DataProvider, useData } from './lib/data';
@@ -15,7 +16,8 @@ import { Wall } from './views/Wall';
 
 const ShopMap = lazy(async () => ({ default: (await import('./views/ShopMap')).ShopMap }));
 // Only putback cloud shows these, so a putback at home never downloads them
-const Home = lazy(async () => ({ default: (await import('./views/Home')).Home }));
+const loadHome = () => import('./views/Home');
+const Home = lazy(async () => ({ default: (await loadHome()).Home }));
 const Account = lazy(async () => ({ default: (await import('./views/Account')).Account }));
 const Receive = lazy(async () => ({ default: (await import('./views/Receive')).Receive }));
 // Station mode is only fetched by screens that use it
@@ -33,9 +35,12 @@ export function App() {
   useEffect(() => { if (app) document.title = app.name; }, [app]);
   useEffect(() => { if (app) document.documentElement.dataset.motion = app.features.motion ? 'on' : 'off'; }, [app]);
 
-  if (!app) return online ? null : <Empty title="Can’t reach putback" actions={<button type="button" className="btn btn-main" onClick={load}>Try again</button>}>Check that the server is running and that this device is on the same network. This page keeps trying.</Empty>;
+  // Fetch the front page's code while the inventory is on its way, not after it
+  useEffect(() => { if (app?.hosted && location.pathname === '/') void loadHome(); }, [app?.hosted]);
+
+  if (!app) return online ? <Loading whole /> : <Empty title="Can’t reach putback" actions={<button type="button" className="btn btn-main" onClick={load}>Try again</button>}>Check that the server is running and that this device is on the same network. This page keeps trying.</Empty>;
   if (app.authRequired && !app.authed) return app.hosted ? <SignIn /> : <Login name={app.name} onDone={load} />;
-  return <DataProvider app={app} reloadApp={load} online={online}>{(loaded) => <Shell loaded={loaded} />}</DataProvider>;
+  return <DataProvider app={app} reloadApp={load} online={online}>{(loaded, failed) => <Shell loaded={loaded} failed={failed} />}</DataProvider>;
 }
 
 /** The email link is sent by the accounts service, on a page of its own, so this is a full page load. */
@@ -73,8 +78,8 @@ const HOME_NAV = [{ to: '/', label: 'Wall', Icon: IconLayoutGrid }, { to: '/find
 // Signed in to the cloud you are away from the drawers, so it opens on what needs attention
 const CLOUD_NAV = [{ to: '/', label: 'Home', Icon: IconHome }, { to: '/wall', label: 'Wall', Icon: IconLayoutGrid }, ...HOME_NAV.slice(1)];
 
-function Shell({ loaded }: { loaded: boolean }) {
-  const { app, online } = useData();
+function Shell({ loaded, failed }: { loaded: boolean; failed: boolean }) {
+  const { app, online, reload } = useData();
   const { path, params } = useRoute();
   const small = useNarrow();
   const first = !app.setupDone;
@@ -102,7 +107,10 @@ function Shell({ loaded }: { loaded: boolean }) {
   useEffect(() => { if (away && !params.has('add') && !params.has('receive')) go('/', { replace: true }); }, [away, params]);
   useEffect(() => { if (station) document.documentElement.dataset.station = ''; else delete document.documentElement.dataset.station; }, [station]);
 
-  if (first) return <main className="app-first">{loaded && <FirstRun />}<Toasts /></main>;
+  const waiting = failed
+    ? <Empty title="Your parts can’t load" actions={<button type="button" className="btn btn-main" onClick={() => void reload()}>Try again</button>}>putback answered with an error.</Empty>
+    : <Loading />;
+  if (first) return <main className="app-first">{loaded ? <FirstRun /> : waiting}<Toasts /></main>;
   const link = ({ to, label, Icon }: (typeof HOME_NAV)[number]) => <Link key={to} to={to} aria-current={on(to) ? 'page' : undefined}><Icon aria-hidden />{label}</Link>;
   // Home has its own large Add button, so it is not offered twice there
   const add = !locked && !(hosted && !station && path === '/') && <button type="button" className="btn btn-main add" aria-label="Add part" onClick={() => openAdd()}><IconPlus aria-hidden />{small ? 'Add' : 'Add part'}</button>;
@@ -126,12 +134,12 @@ function Shell({ loaded }: { loaded: boolean }) {
       {online && app.cloud && !app.cloud.online && <p className="offline" role="alert">No link to putback cloud. This is the last stock it knew, and it can’t be changed until the link is back.</p>}
       {locked && <p className="offline lapsed" role="status"><span>There is no active plan, so this is read-only. Everything is here to look at and download.</span><a className="btn" href="/plans">See the plan</a></p>}
       <main>
-        {!loaded ? null
-          : hosted && !station && path === '/' ? <Suspense fallback={null}><Home /></Suspense>
-          : hosted && (path === '/account' || path.startsWith('/account/') || path.startsWith('/setup')) ? <Suspense fallback={null}><Account tab={path.split('/')[2] ?? ''} /></Suspense>
+        {!loaded ? waiting
+          : hosted && !station && path === '/' ? <Suspense fallback={<Loading />}><Home /></Suspense>
+          : hosted && (path === '/account' || path.startsWith('/account/') || path.startsWith('/setup')) ? <Suspense fallback={<Loading />}><Account tab={path.split('/')[2] ?? ''} /></Suspense>
           : path === '/' || (hosted && path === '/wall') ? <Wall station={station} idle={station && idle && !part} />
           : path === '/find' ? <Find />
-          : path === '/map' ? <Suspense fallback={null}><ShopMap /></Suspense>
+          : path === '/map' ? <Suspense fallback={<Loading />}><ShopMap /></Suspense>
           : id ? <Project key={id} id={id} />
           : path === '/projects' ? <Projects />
           : path.startsWith('/setup') ? <Setup tab={path.split('/')[2] ?? ''} />

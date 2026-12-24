@@ -26,11 +26,12 @@ export const useData = () => useContext(Ctx)!;
 const EMPTY: Summary = { partTypes: 0, units: 0, available: 0, inProjects: 0, onBench: 0, reserved: 0, low: 0, out: 0, projects: 0, activeProjects: 0, byCategory: [] };
 const TAG_MS = 4500;
 
-export function DataProvider({ app, reloadApp, online, children }: { app: AppInfo; reloadApp(): Promise<void>; online: boolean; children: (loaded: boolean) => ReactNode }) {
+export function DataProvider({ app, reloadApp, online, children }: { app: AppInfo; reloadApp(): Promise<void>; online: boolean; children: (loaded: boolean, failed: boolean) => ReactNode }) {
   const [parts, setParts] = useState<PartView[]>([]);
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [summary, setSummary] = useState(EMPTY);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [tag, setTag] = useState<Tag | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -50,8 +51,9 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
   /** Several events often arrive together, so ask for the totals once. */
   const totalsSoon = useCallback(() => { clearTimeout(soon.current); soon.current = setTimeout(totals, 60); }, [totals]);
   const reload = useCallback(async () => {
-    try { setParts(await api.parts()); await totals(); setLoaded(true); }
-    catch (e) { if (!(e instanceof ApiError) || !['offline', 'unauthorized'].includes(e.code)) toast(message(e), { tone: 'error' }); }
+    setFailed(false);
+    try { const [p] = await Promise.all([api.parts(), totals()]); setParts(p); setLoaded(true); }
+    catch (e) { if (!(e instanceof ApiError) || !['offline', 'unauthorized'].includes(e.code)) { setFailed(true); toast(message(e), { tone: 'error' }); } }
   }, [totals, toast]);
 
   const upsert = useCallback((p: PartView) => { setParts((all) => [...all.filter((x) => x.id !== p.id), p].sort(byPlace)); totalsSoon(); }, [totalsSoon]);
@@ -133,7 +135,7 @@ export function DataProvider({ app, reloadApp, online, children }: { app: AppInf
 
   const value = useMemo<Data>(() => ({ app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count }),
     [app, parts, projects, summary, online, version, tag, toasts, reload, reloadApp, upsert, toast, dismiss, move, count]);
-  return <Ctx.Provider value={value}>{children(loaded)}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>{children(loaded, failed)}</Ctx.Provider>;
 }
 
 /** A WebSocket that reconnects by itself and is pinged, so a silent loss is noticed. Returns how to stop. */
@@ -149,9 +151,26 @@ function liveSocket(hear: (data: string) => void, opened: () => void, lost: () =
   return () => { stopped = true; clearTimeout(retry); clearInterval(beat); ws.close(); };
 }
 
-/** Load something for the current view and load it again when the inventory changes. Keeps the old value while loading. */
-export function useLoad<T>(fn: () => Promise<T>, key: string): { data: T | null; error: string | null } {
+/** How many times someone has come back to this window. Stays at 0 while not asked for. */
+function useReturns(on: boolean) {
+  const [n, set] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const f = () => { if (document.visibilityState === 'visible') set((x) => x + 1); };
+    addEventListener('focus', f); document.addEventListener('visibilitychange', f);
+    return () => { removeEventListener('focus', f); document.removeEventListener('visibilitychange', f); };
+  }, [on]);
+  return n;
+}
+
+/**
+ * Load something for the current view and load it again when the inventory changes. Keeps the old value while loading.
+ * What does not come from the inventory passes `outside`, and is loaded again when someone comes back to the window.
+ */
+export function useLoad<T>(fn: () => Promise<T>, key: string, { outside = false } = {}): { data: T | null; error: string | null } {
   const { version } = useData();
+  const returns = useReturns(outside);
+  const again = outside ? returns : version;
   const [s, set] = useState<{ key: string; data: T | null; error: string | null }>({ key, data: null, error: null });
   const latest = useRef(fn);
   latest.current = fn;
@@ -159,6 +178,6 @@ export function useLoad<T>(fn: () => Promise<T>, key: string): { data: T | null;
     let live = true;
     latest.current().then((data) => { if (live) set({ key, data, error: null }); }, (e) => { if (live) set((o) => ({ key, data: o.key === key ? o.data : null, error: message(e) })); });
     return () => { live = false; };
-  }, [key, version]);
+  }, [key, again]);
   return s.key === key ? s : { data: null, error: null };
 }

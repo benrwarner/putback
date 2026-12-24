@@ -76,6 +76,28 @@ describe('cloud mode', () => {
     await until(() => events.includes('movement'));
   });
 
+  it('copies the inventory down once for each stock move, not twice', async () => {
+    const { cloud, home } = await both();
+    await home.call('POST', '/setup/cloud', { url: cloud.url, token: TOKEN });
+    await until(() => home.rt.cloud!.online);
+    const id = (await home.call('GET', '/parts')).json.parts[0].id;
+    const copies = () => cloud.seen.filter((r) => r === 'GET /api/v1/export.json').length;
+    const events: string[] = [];
+    home.rt.service.on((e) => events.push(e.type));
+
+    const before = copies();
+    await home.call('POST', `/parts/${id}/use`, { quantity: 1 });
+    await until(() => events.includes('movement'));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(copies() - before).toBe(1);
+
+    events.length = 0;
+    await cloud.there.call('POST', `/parts/${id}/use`, { quantity: 1 });
+    await until(() => events.includes('movement'));
+    expect(copies() - before).toBe(2);
+    expect((await home.call('GET', `/parts/${id}`)).json.available).toBe(3);
+  });
+
   it('shows the last copy and takes no changes without a connection, and leaves the home inventory alone', async () => {
     const { cloud, home } = await both();
     await home.call('POST', '/setup/cloud', { url: cloud.url, token: TOKEN });
