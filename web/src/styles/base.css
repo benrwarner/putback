@@ -173,6 +173,12 @@ label, .as-label { display: block; font-weight: 600; margin-bottom: 5px; }
 .login { display: grid; place-items: center; padding: 20px; }
 .login form { width: min(420px, 100%); display: grid; gap: 18px; }
 .login h1 { font-size: 2.4rem; font-weight: 800; font-stretch: 118%; overflow-wrap: anywhere; }
+/* Drawer shapes while things load. They wait a moment first, so a fast load never shows them. */
+.loading { flex: 1; min-height: 0; height: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); grid-auto-rows: 7rem; gap: 10px; padding: var(--pad); overflow: hidden; align-content: start; animation: appear .2s .2s both; }
+.loading-whole { height: 100dvh; padding-top: 70px; }
+.app > main > .loading { padding: 0; }
+.loading i { border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--front); opacity: .6; }
+@keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 :root[data-motion=off] *, :root[data-still=on] * { animation: none !important; transition: none !important; }
 

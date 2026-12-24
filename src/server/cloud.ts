@@ -5,6 +5,7 @@
  * cloud says something changed, so the wall, connected apps and backups read it exactly as they read a local
  * inventory, and keep working (read-only) without internet. The inventory that was here before is never touched.
  */
+import { createHash } from 'node:crypto';
 import type { BlobStore, Logger, Store } from '../core/adapters.js';
 import { writeSnapshot } from '../core/service.js';
 import { AppError, type AppEvent, type Snapshot } from '../core/types.js';
@@ -16,6 +17,11 @@ export const OFFLINE = 'putback cloud cannot be reached, so this shows the last 
 const REFUSED = 'putback cloud refused the access token. Connect again in setup with a new one.';
 const PING = 30_000;
 const PASS = ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'x-putback-actor'];
+
+/** The id of the movement an answer reports, when it is a stock move. */
+function movementIn(body: ArrayBuffer): string | undefined {
+  try { const id = (JSON.parse(new TextDecoder().decode(body)) as { movement?: { id?: unknown } } | null)?.movement?.id; return typeof id === 'string' ? id : undefined; } catch { return undefined; }
+}
 
 export interface CloudOptions { url: string; token: string; mirror: Store; files: BlobStore; log: Logger; announce(e: AppEvent): void }
 
@@ -36,6 +42,10 @@ export class CloudLink {
   private stopped = false;
   private running: Promise<void> | null = null;
   private queued: Promise<void> | null = null;
+  /** The movements the copy holds, and a fingerprint of the whole of it. */
+  private have = new Set<string>();
+  private copy = '';
+  private told: Promise<void> = Promise.resolve();
 
   constructor(private o: CloudOptions) {}
   get url() { return this.o.url; }
@@ -59,7 +69,7 @@ export class CloudLink {
     const out = await r.arrayBuffer();
     // An agent's listing or greeting changes nothing; only a tool call can
     const changes = req.method !== 'GET' && (u.pathname !== '/mcp' || new TextDecoder().decode(body).includes('"tools/call"'));
-    if (r.ok && changes) await this.sync().catch((e: unknown) => this.o.log.warn(`The copy could not be refreshed: ${message(e)}`));
+    if (r.ok && changes) await this.catchUp(movementIn(out)).catch((e: unknown) => this.o.log.warn(`The copy could not be refreshed: ${message(e)}`));
     const keep = ['content-type', 'mcp-session-id', 'allow'].flatMap((h) => { const v = r.headers.get(h); return v === null ? [] : [[h, v] as [string, string]]; });
     return new Response(r.status === 204 ? null : out, { status: r.status, headers: keep });
   }
@@ -69,12 +79,25 @@ export class CloudLink {
     if (this.running) return (this.queued ??= this.running.catch(() => {}).then(() => { this.queued = null; return this.sync(); }));
     return (this.running = this.pull().finally(() => { this.running = null; }));
   }
+  /** Brings the copy up to date. A movement it already holds came down with an earlier copy, so nothing is fetched. */
+  private async catchUp(movementId?: string) {
+    if (movementId) {
+      await this.running?.catch(() => {});
+      if (this.have.has(movementId)) return;
+    }
+    await this.sync();
+  }
   private async pull() {
     const r = await this.request('/api/v1/export.json');
     if (!r.ok) throw new AppError('unavailable', `putback cloud answered ${r.status}.`);
     const s = (await r.json()) as Snapshot;
     if (s?.format !== 'putback' || s.version !== 1) throw new AppError('unavailable', 'That address did not answer like putback cloud.');
-    if (!this.stopped) await writeSnapshot(this.o.mirror, s);
+    if (this.stopped) return;
+    const copy = createHash('sha256').update(JSON.stringify({ ...s, exportedAt: '' })).digest('hex');
+    if (copy === this.copy) return;
+    await writeSnapshot(this.o.mirror, s);
+    this.copy = copy;
+    this.have = new Set(s.movements.map((m) => m.id));
   }
 
   /** Photos and models are fetched the first time they are looked at, then kept. */
@@ -124,7 +147,11 @@ export class CloudLink {
       heard = Date.now();
       const text = String(m.data);
       if (text === 'pong') return;
-      this.sync().then(() => this.o.announce(JSON.parse(text) as AppEvent)).catch((e: unknown) => this.o.log.warn(`The copy could not be refreshed: ${message(e)}`));
+      // Fetch at once, so a burst shares one copy, but pass events on in the order they came
+      const ready = new Promise<AppEvent>((ok) => ok(JSON.parse(text) as AppEvent))
+        .then(async (e) => { await this.catchUp(e.type === 'movement' ? e.movement.id : undefined); return e; })
+        .catch((e: unknown) => { this.o.log.warn(`The copy could not be refreshed: ${message(e)}`); });
+      this.told = this.told.then(() => ready).then((e) => { if (e) this.o.announce(e); }).catch((e: unknown) => this.o.log.warn(message(e)));
     };
     ws.onclose = (e) => lost(e.code);
     ws.onerror = () => {};
